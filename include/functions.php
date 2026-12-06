@@ -145,8 +145,7 @@ function require_role(string ...$roles): array
 
 function dashboard_url(array $user): string
 {
-    // Owner and admin dashboards are built in the next phases; until then everyone lands on their bookings.
-    return 'renter/bookings.php';
+    return ($user['role'] ?? '') === 'owner' ? 'owner/dashboard.php' : 'renter/bookings.php';
 }
 
 /* ------------------------------------------------------------ cars */

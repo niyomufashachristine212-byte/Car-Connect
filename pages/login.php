@@ -4,8 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../include/functions.php';
 
 $next = safe_next((string) ($_GET['next'] ?? $_POST['next'] ?? ''));
-if (current_user()) {
-    redirect($next !== '' ? $next : 'index.php');
+$loggedInUser = current_user();
+if ($loggedInUser) {
+    redirect($next !== '' ? $next : dashboard_url($loggedInUser));
 }
 
 $error = '';
@@ -32,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 flash_set('success', 'Welcome back!');
             }
-            redirect($next !== '' ? $next : 'index.php');
+            redirect($next !== '' ? $next : dashboard_url($u));
         }
     }
 }

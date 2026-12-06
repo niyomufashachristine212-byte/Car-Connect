@@ -82,7 +82,7 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                             <?= icon('chevron-down', 'icon-xs') ?>
                         </button>
                         <div class="user-dropdown" id="userDropdown">
-                            <a href="<?= e(url(dashboard_url($__user))) ?>">My bookings</a>
+                            <a href="<?= e(url(dashboard_url($__user))) ?>"><?= $__user['role'] === 'owner' ? 'Owner dashboard' : 'My bookings' ?></a>
                             <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                         </div>
                     </div>
