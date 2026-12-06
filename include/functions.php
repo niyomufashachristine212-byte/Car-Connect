@@ -157,6 +157,13 @@ function valid_date(string $s): bool
     return $d !== false && $d->format('Y-m-d') === $s;
 }
 
+function booking_end_exclusive(string $start, string $end): string
+{
+    return $start === $end
+        ? (new DateTimeImmutable($end))->modify('+1 day')->format('Y-m-d')
+        : $end;
+}
+
 function get_categories(): array
 {
     return db_all(
@@ -250,11 +257,13 @@ function cars_search(array $f, int $limit = 0): array
 
     if ($f['pickup'] !== '' && $f['return'] !== '' && $f['pickup'] <= $f['return']) {
         // hide cars with an accepted/paid/active booking that overlaps the requested dates
+        $returnExclusive = booking_end_exclusive($f['pickup'], $f['return']);
         $where[] = "NOT EXISTS (SELECT 1 FROM bookings b WHERE b.car_id = c.id
                      AND b.status IN ('accepted','paid','active')
-                     AND b.start_date < ? AND b.end_date > ?)";
-        $types .= 'ss';
-        array_push($p, $f['return'], $f['pickup']);
+                     AND ((b.start_date < ? AND b.end_date > ?)
+                       OR (b.start_date = b.end_date AND b.start_date >= ? AND b.start_date < ?)))";
+        $types .= 'ssss';
+        array_push($p, $returnExclusive, $f['pickup'], $f['pickup'], $returnExclusive);
     }
 
     $order = match ($f['sort']) {

@@ -92,7 +92,8 @@
       var box = document.getElementById('totalBox');
       if (!s.value || !en.value) { box.hidden = true; return; }
       var d = Math.round((new Date(en.value) - new Date(s.value)) / 86400000);
-      if (isNaN(d) || d < 1) { box.hidden = true; return; }
+      if (isNaN(d) || d < 0) { box.hidden = true; return; }
+      d = Math.max(1, d);
       document.getElementById('tDays').textContent = d + (d === 1 ? ' day' : ' days');
       document.getElementById('tSub').textContent = fmt(price * d);
       document.getElementById('tFee').textContent = fmt(price * d * rate);

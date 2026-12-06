@@ -29,10 +29,11 @@ $end   = (string) ($_POST['end_date'] ?? '');
 $note  = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 200);
 $today = date('Y-m-d');
 
-if (!valid_date($start) || !valid_date($end) || $start < $today || $end <= $start) {
-    flash_set('error', 'Please choose a valid pick-up date and a later return date.');
+if (!valid_date($start) || !valid_date($end) || $start < $today || $end < $start) {
+    flash_set('error', 'Choose valid dates; return can be on the pick-up date.');
     redirect($back);
 }
+$returnExclusive = booking_end_exclusive($start, $end);
 
 mysqli_begin_transaction($conn);
 try {
@@ -46,16 +47,17 @@ try {
     }
     $clash = db_one(
         "SELECT id FROM bookings WHERE car_id = ? AND status IN ('accepted','paid','active')
-            AND start_date < ? AND end_date > ? LIMIT 1",
-        'iss',
-        [$carId, $end, $start]
+            AND ((start_date < ? AND end_date > ?)
+              OR (start_date = end_date AND start_date >= ? AND start_date < ?)) LIMIT 1",
+        'issss',
+        [$carId, $returnExclusive, $start, $start, $returnExclusive]
     );
     if ($clash) {
         throw new RuntimeException('Sorry, this car is already booked for those dates.');
     }
 
     // Price is always computed on the server.
-    $days  = (int) ((new DateTime($start))->diff(new DateTime($end))->days);
+    $days  = max(1, (int) ((new DateTime($start))->diff(new DateTime($end))->days));
     $total = $days * (int) $car['price_per_day'];
     $fee   = (int) round($total * COMMISSION_RATE);
 

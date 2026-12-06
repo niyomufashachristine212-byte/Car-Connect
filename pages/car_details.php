@@ -118,7 +118,7 @@ require __DIR__ . '/../include/header.php';
                             <input type="date" name="start_date" min="<?= date('Y-m-d') ?>" required>
                         </label>
                         <label>Return
-                            <input type="date" name="end_date" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
+                            <input type="date" name="end_date" min="<?= date('Y-m-d') ?>" required>
                         </label>
                     </div>
                     <label>Note to owner (optional)
