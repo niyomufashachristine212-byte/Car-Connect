@@ -7,11 +7,11 @@ $page_title = 'Rent a car from people you trust';
 $body_class = 'home';
 
 $stats = db_one(
-    "SELECT (SELECT COUNT(*) FROM cars WHERE status = 'approved') AS cars,
-            (SELECT COUNT(DISTINCT owner_id) FROM cars WHERE status = 'approved') AS owners,
+    "SELECT (SELECT COUNT(*) FROM cars WHERE status = 'approved' AND is_available = 1) AS cars,
+            (SELECT COUNT(DISTINCT owner_id) FROM cars WHERE status = 'approved' AND is_available = 1) AS owners,
             (SELECT COUNT(*) FROM bookings WHERE status = 'completed') AS trips,
             (SELECT ROUND(AVG(rating), 1) FROM reviews) AS rating,
-            (SELECT MIN(price_per_day) FROM cars WHERE status = 'approved') AS from_price"
+            (SELECT MIN(price_per_day) FROM cars WHERE status = 'approved' AND is_available = 1) AS from_price"
 ) ?? ['cars' => 0, 'owners' => 0, 'trips' => 0, 'rating' => null, 'from_price' => 0];
 
 $featured   = cars_search(['q' => '', 'category' => '', 'brand' => '', 'location' => '', 'pickup' => '', 'return' => '',

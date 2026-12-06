@@ -38,7 +38,7 @@ $returnExclusive = booking_end_exclusive($start, $end);
 mysqli_begin_transaction($conn);
 try {
     // Lock the car row so two renters cannot book the same dates at the same time.
-    $car = db_one("SELECT id, owner_id, price_per_day FROM cars WHERE id = ? AND status = 'approved' FOR UPDATE", 'i', [$carId]);
+    $car = db_one("SELECT id, owner_id, price_per_day FROM cars WHERE id = ? AND status = 'approved' AND is_available = 1 FOR UPDATE", 'i', [$carId]);
     if ($car === null) {
         throw new RuntimeException('This car is no longer available.');
     }

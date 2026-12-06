@@ -130,3 +130,15 @@ function owner_store_car_images(array $files, bool $required = true): array
 
     return $paths;
 }
+
+function owner_remove_uploaded_car_image(string $path): void
+{
+    if (!preg_match('#\Auploads/cars/[a-f0-9]{32}\.(jpg|png|webp)\z#', $path)) {
+        return;
+    }
+
+    $absolutePath = __DIR__ . '/../' . $path;
+    if (is_file($absolutePath) && !unlink($absolutePath)) {
+        error_log('Unable to remove an owner-uploaded car image.');
+    }
+}

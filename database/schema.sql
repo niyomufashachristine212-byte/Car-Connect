@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS cars (
   description   TEXT NULL,
   color         CHAR(7) NOT NULL DEFAULT '#444444', -- used by the placeholder illustration
   status        ENUM('pending','approved','rejected','hidden') NOT NULL DEFAULT 'pending',
+  is_available  TINYINT(1) NOT NULL DEFAULT 1,
   is_featured   TINYINT(1) NOT NULL DEFAULT 0,      -- shown in the home page hero (admin choice)
   hero_image    VARCHAR(255) NULL,                  -- transparent PNG cut-out used as the hero background
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

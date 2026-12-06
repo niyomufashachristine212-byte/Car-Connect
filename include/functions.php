@@ -178,9 +178,9 @@ function get_categories(): array
 {
     return db_all(
         "SELECT c.id, c.name, c.slug,
-                (SELECT COUNT(*) FROM cars x WHERE x.category_id = c.id AND x.status = 'approved') AS total,
+                (SELECT COUNT(*) FROM cars x WHERE x.category_id = c.id AND x.status = 'approved' AND x.is_available = 1) AS total,
                 (SELECT i.file_path FROM cars x JOIN car_images i ON i.car_id = x.id
-                  WHERE x.category_id = c.id AND x.status = 'approved'
+                  WHERE x.category_id = c.id AND x.status = 'approved' AND x.is_available = 1
                   ORDER BY i.is_primary DESC, x.id DESC LIMIT 1) AS image
            FROM categories c ORDER BY c.id"
     );
@@ -193,19 +193,19 @@ function get_hero_cars(int $limit = 5): array
     return db_all(
         "SELECT c.id, c.brand, c.model, c.year, c.price_per_day, c.location, c.hero_image
            FROM cars c
-          WHERE c.status = 'approved' AND c.is_featured = 1 AND c.hero_image IS NOT NULL
+          WHERE c.status = 'approved' AND c.is_available = 1 AND c.is_featured = 1 AND c.hero_image IS NOT NULL
           ORDER BY RAND() LIMIT $limit"
     );
 }
 
 function get_brands(): array
 {
-    return array_column(db_all("SELECT DISTINCT brand FROM cars WHERE status = 'approved' ORDER BY brand"), 'brand');
+    return array_column(db_all("SELECT DISTINCT brand FROM cars WHERE status = 'approved' AND is_available = 1 ORDER BY brand"), 'brand');
 }
 
 function get_locations(): array
 {
-    return array_column(db_all("SELECT DISTINCT location FROM cars WHERE status = 'approved' ORDER BY location"), 'location');
+    return array_column(db_all("SELECT DISTINCT location FROM cars WHERE status = 'approved' AND is_available = 1 ORDER BY location"), 'location');
 }
 
 /** Read and sanitise the search/filter fields from the query string. */
@@ -246,7 +246,7 @@ function active_filter_count(array $f): int
 
 function cars_search(array $f, int $limit = 0): array
 {
-    $where = ["c.status = 'approved'"];
+    $where = ["c.status = 'approved'", 'c.is_available = 1'];
     $types = '';
     $p = [];
 
@@ -305,7 +305,7 @@ function car_find(int $id): ?array
            FROM cars c
            JOIN categories cat ON cat.id = c.category_id
            JOIN users u ON u.id = c.owner_id
-          WHERE c.id = ? AND c.status = 'approved'",
+          WHERE c.id = ? AND c.status = 'approved' AND c.is_available = 1",
         'i',
         [$id]
     );

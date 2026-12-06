@@ -35,6 +35,7 @@ do {
 foreach ([
     ['users', 'profile_photo', "VARCHAR(255) NULL AFTER phone"],
     ['owner_profiles', 'id_type', "ENUM('national_id','passport') NULL DEFAULT NULL AFTER user_id"],
+    ['cars', 'is_available', "TINYINT(1) NOT NULL DEFAULT 1 AFTER status"],
 ] as [$table, $column, $definition]) {
     $result = mysqli_query($conn, "SHOW COLUMNS FROM `$table` LIKE '$column'");
     if (mysqli_num_rows($result) === 0) {

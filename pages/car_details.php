@@ -31,7 +31,7 @@ $related = db_all(
             (SELECT COUNT(*) FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.car_id = c.id) AS reviews,
             (SELECT file_path FROM car_images i WHERE i.car_id = c.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS image
        FROM cars c JOIN categories cat ON cat.id = c.category_id
-      WHERE c.status = 'approved' AND c.category_id = ? AND c.id <> ? ORDER BY c.id DESC LIMIT 3",
+      WHERE c.status = 'approved' AND c.is_available = 1 AND c.category_id = ? AND c.id <> ? ORDER BY c.id DESC LIMIT 3",
     'ii',
     [(int) $car['category_id'], $id]
 );
