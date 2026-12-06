@@ -161,6 +161,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (RuntimeException $ex) {
             $errors[] = $ex->getMessage();
             $imagePaths = [];
+        } catch (Throwable $ex) {
+            error_log($ex->getMessage());
+            $errors[] = 'A photo could not be processed. Please try again.';
+            $imagePaths = [];
         }
     }
 
@@ -219,7 +223,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-owner_layout_start($ownerContext, 'Add a car', 'add_vehicle');
+$ownerTitle = 'Add a car';
+$ownerActivePage = 'add_vehicle';
+require __DIR__ . '/_layout_top.php';
 ?>
 <section class="owner-welcome">
     <div>

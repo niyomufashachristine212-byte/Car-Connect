@@ -8,21 +8,21 @@ $ownerId = (int) $user['id'];
 $profile = db_one('SELECT approval_status FROM owner_profiles WHERE user_id = ?', 'i', [$ownerId]);
 if ($user['status'] !== 'active' || ($profile['approval_status'] ?? '') !== 'approved') {
     flash_set('error', 'Your owner profile must be approved before you can manage booking requests.');
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 }
 if (!csrf_check()) {
     flash_set('error', 'Your session expired. Please try again.');
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 }
 
 $bookingId = (int) ($_POST['booking_id'] ?? 0);
 $decision = (string) ($_POST['decision'] ?? '');
 if ($bookingId < 1 || !in_array($decision, ['accept', 'reject'], true)) {
     flash_set('error', 'Choose a valid booking request action.');
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 }
 
 mysqli_begin_transaction($conn);
@@ -77,15 +77,15 @@ try {
 } catch (RuntimeException $ex) {
     mysqli_rollback($conn);
     flash_set('error', $ex->getMessage());
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 } catch (Throwable $ex) {
     mysqli_rollback($conn);
     error_log($ex->getMessage());
     flash_set('error', 'Something went wrong while updating this booking.');
-    redirect('owner/dashboard.php#requests');
+    redirect('owner/bookings.php');
 }
 
 flash_set('success', $decision === 'accept'
     ? 'Booking approved. The renter can now pay.'
     : 'Booking request declined.');
-redirect('owner/dashboard.php#requests');
+redirect('owner/bookings.php');

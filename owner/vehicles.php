@@ -18,7 +18,9 @@ $vehicles = db_all(
     [$ownerId]
 );
 
-owner_layout_start($ownerContext, 'My vehicles', 'vehicles');
+$ownerTitle = 'My vehicles';
+$ownerActivePage = 'vehicles';
+require __DIR__ . '/_layout_top.php';
 ?>
 <section class="owner-welcome">
     <div>

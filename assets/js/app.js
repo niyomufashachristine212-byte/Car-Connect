@@ -45,6 +45,33 @@
     document.addEventListener('click', function () { ud.classList.remove('open'); });
   }
 
+  // ---- Owner dashboard menus -----------------------------------------------
+  var ownerMenuButtons = Array.prototype.slice.call(document.querySelectorAll('[data-owner-menu-toggle]'));
+  function closeOwnerMenus() {
+    ownerMenuButtons.forEach(function (button) {
+      var target = document.getElementById(button.getAttribute('aria-controls'));
+      if (target) target.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    });
+  }
+  ownerMenuButtons.forEach(function (button) {
+    var target = document.getElementById(button.getAttribute('aria-controls'));
+    if (!target) return;
+    button.addEventListener('click', function (event) {
+      event.stopPropagation();
+      var shouldOpen = target.hidden;
+      closeOwnerMenus();
+      target.hidden = !shouldOpen;
+      button.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    });
+  });
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.owner-menu')) closeOwnerMenus();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeOwnerMenus();
+  });
+
   // ---- Flash notifications -------------------------------------------------
   document.querySelectorAll('.flash-wrap .flash').forEach(function (flash) {
     var wrap = flash.parentNode;

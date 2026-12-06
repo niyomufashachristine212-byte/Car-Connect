@@ -13,12 +13,15 @@ $stats = db_one(
     "SELECT COUNT(DISTINCT c.id) AS vehicle_count,
             COUNT(DISTINCT CASE WHEN b.status = 'pending' THEN b.id END) AS pending_count,
             COUNT(DISTINCT CASE WHEN b.status IN ('accepted','paid','active') THEN b.id END) AS confirmed_count,
-            COALESCE(SUM(CASE WHEN b.status IN ('paid','active','completed')
-                              THEN b.total_price - b.commission ELSE 0 END), 0) AS earnings
+    COALESCE((SELECT SUM(p.amount - paid_booking.commission)
+                FROM payments p
+                JOIN bookings paid_booking ON paid_booking.id = p.booking_id
+                JOIN cars paid_car ON paid_car.id = paid_booking.car_id
+               WHERE paid_car.owner_id = ? AND p.status = 'paid'), 0) AS earnings
        FROM cars c LEFT JOIN bookings b ON b.car_id = c.id
       WHERE c.owner_id = ?",
-    'i',
-    [$ownerId]
+    'ii',
+    [$ownerId, $ownerId]
 ) ?? ['vehicle_count' => 0, 'pending_count' => 0, 'confirmed_count' => 0, 'earnings' => 0];
 
 $vehicles = db_all(
@@ -95,7 +98,9 @@ $chartPolyline = implode(' ', array_map(
     $chartPoints
 ));
 
-owner_layout_start($ownerContext, 'Dashboard', 'dashboard');
+$ownerTitle = 'Dashboard';
+$ownerActivePage = 'dashboard';
+require __DIR__ . '/_layout_top.php';
 ?>
             <section class="owner-welcome" id="overview">
                 <div>
@@ -255,7 +260,10 @@ owner_layout_start($ownerContext, 'Dashboard', 'dashboard');
                                     <td>
                                         <div class="owner-vehicle">
                                             <?= car_image($vehicle, 'owner-vehicle-image') ?>
-                                            <span><b><?= e($vehicle['brand'] . ' ' . $vehicle['model']) ?></b><small><?= (int) $vehicle['year'] ?></small></span>
+                                            <span>
+                                                <a class="owner-table-link" href="<?= e(url('owner/vehicle.php?id=' . (int) $vehicle['id'])) ?>"><b><?= e($vehicle['brand'] . ' ' . $vehicle['model']) ?></b></a>
+                                                <small><?= (int) $vehicle['year'] ?></small>
+                                            </span>
                                         </div>
                                     </td>
                                     <td><a class="owner-table-link" href="<?= e(url('owner/vehicle.php?id=' . (int) $vehicle['id'])) ?>"><?= e($vehicle['category']) ?></a></td>

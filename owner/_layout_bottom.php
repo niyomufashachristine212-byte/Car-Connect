@@ -1,4 +1,7 @@
 <?php
 declare(strict_types=1);
-
-owner_layout_end();
+?>
+        </div>
+    </div>
+</div>
+<?php require __DIR__ . '/../include/footer.php'; ?>
