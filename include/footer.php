@@ -27,7 +27,7 @@
             <h4>Contact</h4>
             <p class="with-ico"><?= icon('map-pin') ?> KG 7 Ave, Kigali, Rwanda</p>
             <a class="with-ico" href="mailto:hello@carconnect.rw"><?= icon('envelope') ?> hello@carconnect.rw</a>
-            <a class="with-ico" href="tel:+250788000000"><?= icon('phone') ?> +250 788 000 000</a>
+            <a class="with-ico" href="tel:+250782797000"><?= icon('phone') ?> +250 782 797 796</a>
         </div>
     </div>
     <div class="container footer-bottom">

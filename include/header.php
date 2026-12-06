@@ -37,7 +37,7 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
 <div class="utility-bar">
     <div class="container utility-row">
         <div class="utility-left">
-            <a href="tel:+250788000000"><?= icon('phone') ?> +250 788 000 000</a>
+            <a href="tel:+250782797000"><?= icon('phone') ?> +250 782 797 796</a>
             <a href="mailto:hello@carconnect.rw"><?= icon('envelope') ?> hello@carconnect.rw</a>
             <span><?= icon('map-pin') ?> Kigali, Rwanda</span>
         </div>
