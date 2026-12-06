@@ -6,7 +6,7 @@ require_once __DIR__ . '/../include/functions.php';
 $next = safe_next((string) ($_GET['next'] ?? $_POST['next'] ?? ''));
 $loggedInUser = current_user();
 if ($loggedInUser) {
-    redirect($next !== '' ? $next : dashboard_url($loggedInUser));
+    redirect(post_auth_url($loggedInUser, $next));
 }
 
 $error = '';
@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 flash_set('success', 'Welcome back!');
             }
-            redirect($next !== '' ? $next : dashboard_url($u));
+            redirect(post_auth_url($u, $next));
         }
     }
 }

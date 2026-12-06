@@ -148,6 +148,17 @@ function dashboard_url(array $user): string
     return ($user['role'] ?? '') === 'owner' ? 'owner/dashboard.php' : 'renter/bookings.php';
 }
 
+function post_auth_url(array $user, string $next = ''): string
+{
+    $nextPath = parse_url($next, PHP_URL_PATH);
+    if (($user['role'] ?? '') === 'owner'
+        && ($next === '' || $nextPath === '' || $nextPath === 'index.php')) {
+        return dashboard_url($user);
+    }
+
+    return $next !== '' ? $next : dashboard_url($user);
+}
+
 /* ------------------------------------------------------------ cars */
 
 function valid_date(string $s): bool

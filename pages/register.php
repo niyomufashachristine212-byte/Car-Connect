@@ -6,7 +6,7 @@ require_once __DIR__ . '/../include/functions.php';
 $next = safe_next((string) ($_GET['next'] ?? $_POST['next'] ?? ''));
 $loggedInUser = current_user();
 if ($loggedInUser) {
-    redirect($next !== '' ? $next : dashboard_url($loggedInUser));
+    redirect(post_auth_url($loggedInUser, $next));
 }
 
 $errors = [];
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set('success', $old['role'] === 'owner'
             ? 'Account created! An admin will review your owner profile before you can list cars.'
             : 'Account created. Welcome to Car Connect!');
-        redirect($next !== '' ? $next : dashboard_url(['role' => $old['role']]));
+        redirect(post_auth_url(['role' => $old['role']], $next));
     }
 }
 
