@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../include/functions.php';
+require_once __DIR__ . '/_helpers.php';
 
-$user = require_role('owner');
-$ownerId = (int) $user['id'];
-$profile = db_one('SELECT approval_status FROM owner_profiles WHERE user_id = ?', 'i', [$ownerId]);
-$profileStatus = $profile['approval_status'] ?? 'pending';
-$canManageBookings = $user['status'] === 'active' && $profileStatus === 'approved';
+$ownerContext = owner_context();
+$user = $ownerContext['user'];
+$ownerId = $ownerContext['owner_id'];
+$profileStatus = $ownerContext['profile_status'];
+$canManageBookings = $ownerContext['can_manage_bookings'];
 
 $stats = db_one(
     "SELECT COUNT(DISTINCT c.id) AS vehicle_count,
@@ -95,47 +95,15 @@ $chartPolyline = implode(' ', array_map(
     $chartPoints
 ));
 
-$page_title = 'Owner dashboard';
-$body_class = 'owner-dashboard';
-require __DIR__ . '/../include/header.php';
+owner_layout_start($ownerContext, 'Dashboard', 'dashboard');
 ?>
-<div class="owner-layout">
-    <aside class="owner-sidebar">
-        <a class="owner-brand" href="<?= e(url('owner/dashboard.php')) ?>">
-            <img src="<?= e(url('assets/images/logo.svg')) ?>" alt="" width="40" height="40">
-            <span>Car<b>Connect</b><small>OWNER PORTAL</small></span>
-        </a>
-
-        <nav class="owner-nav" aria-label="Owner dashboard">
-            <a class="active" href="#overview"><?= icon('building-office') ?><span>Dashboard</span></a>
-            <a href="#requests"><?= icon('calendar-days') ?><span>Booking requests</span><em><?= (int) $stats['pending_count'] ?></em></a>
-            <a href="#vehicles"><?= icon('truck') ?><span>My vehicles</span></a>
-            <a href="#earnings"><?= icon('banknotes') ?><span>Earnings</span></a>
-        </nav>
-
-        <div class="owner-sidebar-bottom">
-            <a href="<?= e(url('pages/cars.php')) ?>"><?= icon('arrow-right') ?><span>Browse marketplace</span></a>
-            <a href="<?= e(url('pages/logout.php')) ?>"><?= icon('key') ?><span>Log out</span></a>
-        </div>
-    </aside>
-
-    <div class="owner-main">
-        <header class="owner-topbar">
-            <h1>Dashboard</h1>
-            <div class="owner-account">
-                <span class="owner-avatar"><?= e(mb_strtoupper(mb_substr($user['full_name'], 0, 1))) ?></span>
-                <span><b><?= e(explode(' ', $user['full_name'])[0]) ?></b><small>Car owner</small></span>
-            </div>
-        </header>
-
-        <div class="owner-content">
             <section class="owner-welcome" id="overview">
                 <div>
                     <p class="owner-eyebrow">YOUR OWNER SPACE</p>
                     <h2>Welcome back, <?= e(explode(' ', $user['full_name'])[0]) ?></h2>
                     <p>Here is what is happening with your cars and rental requests.</p>
                 </div>
-                <a class="btn btn-dark" href="<?= e(url('pages/cars.php')) ?>">Browse cars</a>
+                <a class="btn btn-dark" href="<?= e(url('owner/vehicle_create.php')) ?>">Add a car</a>
             </section>
 
             <?php if (!$canManageBookings): ?>
@@ -145,7 +113,7 @@ require __DIR__ . '/../include/header.php';
                         <b><?= $profileStatus === 'rejected' ? 'Owner verification needs attention' : 'Owner verification is pending' ?></b>
                         <p><?= $profileStatus === 'rejected'
                             ? 'Contact Car Connect support to resolve your owner profile before managing booking requests.'
-                            : 'Booking approvals will be available after your owner account and profile are approved.' ?></p>
+                            : 'Your account and owner profile must be approved before you can publish cars or respond to booking requests.' ?></p>
                     </div>
                 </div>
             <?php endif; ?>
@@ -196,7 +164,7 @@ require __DIR__ . '/../include/header.php';
                 <section class="owner-panel owner-pending-panel">
                     <div class="owner-panel-heading">
                         <div><h2>Pending requests</h2><p>Bookings waiting for your response</p></div>
-                        <a class="owner-view-link" href="#requests">Review</a>
+                        <a class="owner-view-link" href="<?= e(url('owner/bookings.php?status=pending')) ?>">Review</a>
                     </div>
                     <?php if ($pendingPreview): ?>
                         <div class="owner-pending-list">
@@ -223,6 +191,7 @@ require __DIR__ . '/../include/header.php';
             <section class="owner-panel owner-table-panel" id="requests">
                 <div class="owner-panel-heading">
                     <div><h2>Recent booking requests</h2><p>Review and respond to renters</p></div>
+                    <a class="owner-view-link" href="<?= e(url('owner/bookings.php')) ?>">View all</a>
                 </div>
                 <?php if ($requests): ?>
                     <div class="owner-table-scroll">
@@ -289,7 +258,7 @@ require __DIR__ . '/../include/header.php';
                                             <span><b><?= e($vehicle['brand'] . ' ' . $vehicle['model']) ?></b><small><?= (int) $vehicle['year'] ?></small></span>
                                         </div>
                                     </td>
-                                    <td><?= e($vehicle['category']) ?></td>
+                                    <td><a class="owner-table-link" href="<?= e(url('owner/vehicle.php?id=' . (int) $vehicle['id'])) ?>"><?= e($vehicle['category']) ?></a></td>
                                     <td><b><?= e(money($vehicle['price_per_day'])) ?></b></td>
                                     <td><span class="owner-listing-status owner-listing-<?= e($vehicle['status']) ?>"><?= e($vehicle['status']) ?></span></td>
                                 </tr>
@@ -301,11 +270,9 @@ require __DIR__ . '/../include/header.php';
                     <div class="owner-empty-table">
                         <span><?= icon('truck') ?></span>
                         <b>No vehicles listed yet</b>
-                        <p>Your vehicles will appear here after they are added to Car Connect.</p>
+                        <p>Add a vehicle to start your listing. New vehicles are reviewed before appearing publicly.</p>
+                        <a class="btn btn-accent btn-sm" href="<?= e(url('owner/vehicle_create.php')) ?>">Add a car</a>
                     </div>
                 <?php endif; ?>
             </section>
-        </div>
-    </div>
-</div>
-<?php require __DIR__ . '/../include/footer.php'; ?>
+<?php require __DIR__ . '/_layout_bottom.php'; ?>
