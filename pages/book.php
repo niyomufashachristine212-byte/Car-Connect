@@ -1,0 +1,81 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../include/functions.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('pages/cars.php');
+}
+
+$carId = (int) ($_POST['car_id'] ?? 0);
+$back  = 'pages/car_details.php?id=' . $carId;
+
+// Guests are sent to log in first, then back to the car.
+$user = current_user();
+if ($user === null) {
+    flash_set('info', 'Please log in to request a booking.');
+    redirect('pages/login.php?next=' . urlencode($back));
+}
+if ($user['role'] === 'admin') {
+    redirect($back);
+}
+if (!csrf_check()) {
+    flash_set('error', 'Your session expired. Please try again.');
+    redirect($back);
+}
+
+$start = (string) ($_POST['start_date'] ?? '');
+$end   = (string) ($_POST['end_date'] ?? '');
+$note  = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 200);
+$today = date('Y-m-d');
+
+if (!valid_date($start) || !valid_date($end) || $start < $today || $end <= $start) {
+    flash_set('error', 'Please choose a valid pick-up date and a later return date.');
+    redirect($back);
+}
+
+mysqli_begin_transaction($conn);
+try {
+    // Lock the car row so two renters cannot book the same dates at the same time.
+    $car = db_one("SELECT id, owner_id, price_per_day FROM cars WHERE id = ? AND status = 'approved' FOR UPDATE", 'i', [$carId]);
+    if ($car === null) {
+        throw new RuntimeException('This car is no longer available.');
+    }
+    if ((int) $car['owner_id'] === (int) $user['id']) {
+        throw new RuntimeException('You cannot book your own car.');
+    }
+    $clash = db_one(
+        "SELECT id FROM bookings WHERE car_id = ? AND status IN ('accepted','paid','active')
+            AND start_date < ? AND end_date > ? LIMIT 1",
+        'iss',
+        [$carId, $end, $start]
+    );
+    if ($clash) {
+        throw new RuntimeException('Sorry, this car is already booked for those dates.');
+    }
+
+    // Price is always computed on the server.
+    $days  = (int) ((new DateTime($start))->diff(new DateTime($end))->days);
+    $total = $days * (int) $car['price_per_day'];
+    $fee   = (int) round($total * COMMISSION_RATE);
+
+    db_exec(
+        "INSERT INTO bookings (car_id, renter_id, start_date, end_date, days, total_price, commission, note, status)
+         VALUES (?,?,?,?,?,?,?,?,'pending')",
+        'iissiiis',
+        [$carId, (int) $user['id'], $start, $end, $days, $total, $fee, $note]
+    );
+    mysqli_commit($conn);
+} catch (RuntimeException $ex) {
+    mysqli_rollback($conn);
+    flash_set('error', $ex->getMessage());
+    redirect($back);
+} catch (Throwable $ex) {
+    mysqli_rollback($conn);
+    error_log($ex->getMessage());
+    flash_set('error', 'Something went wrong. Please try again.');
+    redirect($back);
+}
+
+flash_set('success', 'Booking request sent! The owner will confirm it shortly.');
+redirect('renter/bookings.php');

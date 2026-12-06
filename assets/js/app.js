@@ -1,0 +1,106 @@
+(function () {
+  'use strict';
+
+  // ---- Filter drawer --------------------------------------------------------
+  var panel = document.getElementById('filterPanel');
+  var toggle = document.getElementById('filterToggle');
+  var backdrop = document.getElementById('filterBackdrop');
+
+  function setFilter(open) {
+    if (!panel) return;
+    panel.hidden = !open;
+    backdrop.hidden = !open;
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (toggle) {
+    toggle.addEventListener('click', function () { setFilter(panel.hidden); });
+    backdrop.addEventListener('click', function () { setFilter(false); });
+    var close = document.getElementById('filterClose');
+    if (close) close.addEventListener('click', function () { setFilter(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setFilter(false); });
+  }
+
+  // Keep return date >= pick-up date in every date pair
+  document.querySelectorAll('input[name="pickup"], input[name="start_date"]').forEach(function (a) {
+    var form = a.form;
+    if (!form) return;
+    var b = form.querySelector('input[name="return"], input[name="end_date"]');
+    if (!b) return;
+    a.addEventListener('change', function () { if (a.value) { b.min = a.value; if (b.value && b.value < a.value) b.value = a.value; } });
+  });
+
+  // ---- Mobile categories + user menu ---------------------------------------
+  var menu = document.getElementById('menuToggle');
+  var mnav = document.getElementById('mobileNav');
+  if (menu && mnav) {
+    menu.addEventListener('click', function () {
+      mnav.hidden = !mnav.hidden;
+      menu.setAttribute('aria-expanded', mnav.hidden ? 'false' : 'true');
+    });
+  }
+  var ut = document.getElementById('userToggle');
+  var ud = document.getElementById('userDropdown');
+  if (ut && ud) {
+    ut.addEventListener('click', function (e) { e.stopPropagation(); ud.classList.toggle('open'); });
+    document.addEventListener('click', function () { ud.classList.remove('open'); });
+  }
+
+  // ---- Rotating featured hero cars -----------------------------------------
+  var heroImages = Array.prototype.slice.call(document.querySelectorAll('.hero-bg-car[data-hero-slide]'));
+  var heroCards = Array.prototype.slice.call(document.querySelectorAll('.fc-2[data-hero-slide]'));
+  if (heroImages.length > 1 && heroImages.length === heroCards.length) {
+    var heroIndex = 0;
+    window.setInterval(function () {
+      heroImages[heroIndex].classList.remove('is-active');
+      heroImages[heroIndex].setAttribute('aria-hidden', 'true');
+      heroCards[heroIndex].classList.remove('is-active');
+      heroCards[heroIndex].setAttribute('aria-hidden', 'true');
+      heroCards[heroIndex].setAttribute('tabindex', '-1');
+
+      heroIndex = (heroIndex + 1) % heroImages.length;
+      heroImages[heroIndex].classList.add('is-active');
+      heroImages[heroIndex].setAttribute('aria-hidden', 'false');
+      heroCards[heroIndex].classList.add('is-active');
+      heroCards[heroIndex].setAttribute('aria-hidden', 'false');
+      heroCards[heroIndex].setAttribute('tabindex', '0');
+    }, 5000);
+  }
+
+  // ---- Favourites (saved in this browser only) ------------------------------
+  var favs = [];
+  try { favs = JSON.parse(localStorage.getItem('cc_favs') || '[]'); } catch (e) { favs = []; }
+  document.querySelectorAll('.fav').forEach(function (btn) {
+    var id = btn.getAttribute('data-fav');
+    if (favs.indexOf(id) > -1) btn.classList.add('on');
+    btn.addEventListener('click', function () {
+      var i = favs.indexOf(id);
+      if (i > -1) favs.splice(i, 1); else favs.push(id);
+      btn.classList.toggle('on');
+      try { localStorage.setItem('cc_favs', JSON.stringify(favs)); } catch (e) {}
+    });
+  });
+
+  // ---- Booking total preview (server recalculates the real price) ----------
+  var book = document.getElementById('bookForm');
+  if (book) {
+    var price = parseInt(book.getAttribute('data-price'), 10) || 0;
+    var rate = parseFloat(book.getAttribute('data-commission')) || 0;
+    var s = book.querySelector('[name="start_date"]');
+    var en = book.querySelector('[name="end_date"]');
+    var fmt = function (n) { return 'RWF ' + Math.round(n).toLocaleString('en-US'); };
+    var calc = function () {
+      var box = document.getElementById('totalBox');
+      if (!s.value || !en.value) { box.hidden = true; return; }
+      var d = Math.round((new Date(en.value) - new Date(s.value)) / 86400000);
+      if (isNaN(d) || d < 1) { box.hidden = true; return; }
+      document.getElementById('tDays').textContent = d + (d === 1 ? ' day' : ' days');
+      document.getElementById('tSub').textContent = fmt(price * d);
+      document.getElementById('tFee').textContent = fmt(price * d * rate);
+      document.getElementById('tTotal').textContent = fmt(price * d);
+      box.hidden = false;
+    };
+    s.addEventListener('change', calc);
+    en.addEventListener('change', calc);
+    calc();
+  }
+})();

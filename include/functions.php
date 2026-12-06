@@ -1,0 +1,356 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db_connection.php';
+
+/* ---------------------------------------------------------------- output */
+
+function e(mixed $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function url(string $path = ''): string
+{
+    return APP_URL . '/' . ltrim($path, '/');
+}
+
+function redirect(string $path): never
+{
+    header('Location: ' . url($path));
+    exit;
+}
+
+function money(int|float|string $n): string
+{
+    return APP_CURRENCY . ' ' . number_format((float) $n, 0, '.', ',');
+}
+
+/** Only allow redirects to relative paths inside this app. */
+function safe_next(string $next): string
+{
+    $next = ltrim($next, '/');
+    if ($next === '' || str_contains($next, '://') || str_contains($next, '//') || str_contains($next, '\\')) {
+        return '';
+    }
+    return preg_match('/^[A-Za-z0-9_\-\/\.\?=&%,]+$/', $next) ? $next : '';
+}
+
+/* -------------------------------------------------- database (prepared) */
+
+function db_run(string $sql, string $types = '', array $params = []): mysqli_stmt
+{
+    global $conn;
+    $stmt = mysqli_prepare($conn, $sql);
+    if ($params) {
+        mysqli_stmt_bind_param($stmt, $types, ...$params);
+    }
+    mysqli_stmt_execute($stmt);
+    return $stmt;
+}
+
+function db_all(string $sql, string $types = '', array $params = []): array
+{
+    $stmt = db_run($sql, $types, $params);
+    $rows = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+    mysqli_stmt_close($stmt);
+    return $rows;
+}
+
+function db_one(string $sql, string $types = '', array $params = []): ?array
+{
+    return db_all($sql, $types, $params)[0] ?? null;
+}
+
+/** INSERT/UPDATE/DELETE. Returns the new id for inserts, otherwise affected rows. */
+function db_exec(string $sql, string $types = '', array $params = []): int
+{
+    $stmt = db_run($sql, $types, $params);
+    $id = (int) mysqli_stmt_insert_id($stmt);
+    $affected = (int) mysqli_stmt_affected_rows($stmt);
+    mysqli_stmt_close($stmt);
+    return $id > 0 ? $id : $affected;
+}
+
+/* ------------------------------------------------------- flash + CSRF */
+
+function flash_set(string $type, string $message): void
+{
+    $_SESSION['flash'][] = ['type' => $type, 'message' => $message];
+}
+
+function flash_get(): array
+{
+    $f = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
+}
+
+function csrf_check(): bool
+{
+    return isset($_POST['csrf'], $_SESSION['csrf']) && hash_equals($_SESSION['csrf'], (string) $_POST['csrf']);
+}
+
+/* -------------------------------------------------------------- auth */
+
+function current_user(): ?array
+{
+    static $user = false;
+    if ($user === false) {
+        $user = null;
+        if (!empty($_SESSION['user_id'])) {
+            $user = db_one('SELECT id, full_name, email, phone, role, status FROM users WHERE id = ?', 'i', [(int) $_SESSION['user_id']]);
+            if ($user === null || $user['status'] === 'suspended') {
+                unset($_SESSION['user_id']);
+                $user = null;
+            }
+        }
+    }
+    return $user;
+}
+
+function require_login(): array
+{
+    $user = current_user();
+    if ($user === null) {
+        flash_set('info', 'Please log in to continue.');
+        redirect('pages/login.php?next=' . urlencode(ltrim((string) ($_SERVER['REQUEST_URI'] ?? ''), '/')));
+    }
+    return $user;
+}
+
+function require_role(string ...$roles): array
+{
+    $user = require_login();
+    if (!in_array($user['role'], $roles, true)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+    return $user;
+}
+
+function dashboard_url(array $user): string
+{
+    // Owner and admin dashboards are built in the next phases; until then everyone lands on their bookings.
+    return 'renter/bookings.php';
+}
+
+/* ------------------------------------------------------------ cars */
+
+function valid_date(string $s): bool
+{
+    $d = DateTime::createFromFormat('Y-m-d', $s);
+    return $d !== false && $d->format('Y-m-d') === $s;
+}
+
+function get_categories(): array
+{
+    return db_all(
+        "SELECT c.id, c.name, c.slug,
+                (SELECT COUNT(*) FROM cars x WHERE x.category_id = c.id AND x.status = 'approved') AS total,
+                (SELECT i.file_path FROM cars x JOIN car_images i ON i.car_id = x.id
+                  WHERE x.category_id = c.id AND x.status = 'approved'
+                  ORDER BY i.is_primary DESC, x.id DESC LIMIT 1) AS image
+           FROM categories c ORDER BY c.id"
+    );
+}
+
+/** Return featured cars with transparent hero cut-outs for the home page carousel. */
+function get_hero_cars(int $limit = 5): array
+{
+    $limit = max(1, min(10, $limit));
+    return db_all(
+        "SELECT c.id, c.brand, c.model, c.year, c.price_per_day, c.location, c.hero_image
+           FROM cars c
+          WHERE c.status = 'approved' AND c.is_featured = 1 AND c.hero_image IS NOT NULL
+          ORDER BY RAND() LIMIT $limit"
+    );
+}
+
+function get_brands(): array
+{
+    return array_column(db_all("SELECT DISTINCT brand FROM cars WHERE status = 'approved' ORDER BY brand"), 'brand');
+}
+
+function get_locations(): array
+{
+    return array_column(db_all("SELECT DISTINCT location FROM cars WHERE status = 'approved' ORDER BY location"), 'location');
+}
+
+/** Read and sanitise the search/filter fields from the query string. */
+function filters_from_get(): array
+{
+    $g = $_GET;
+    $f = [];
+    foreach (['q', 'category', 'brand', 'location'] as $k) {
+        $f[$k] = trim((string) ($g[$k] ?? ''));
+    }
+    foreach (['pickup', 'return'] as $k) {
+        $v = trim((string) ($g[$k] ?? ''));
+        $f[$k] = valid_date($v) ? $v : '';
+    }
+    $t = (string) ($g['transmission'] ?? '');
+    $f['transmission'] = in_array($t, ['Automatic', 'Manual'], true) ? $t : '';
+    $fu = (string) ($g['fuel'] ?? '');
+    $f['fuel'] = in_array($fu, ['Petrol', 'Diesel', 'Hybrid', 'Electric'], true) ? $fu : '';
+    $f['min'] = max(0, (int) ($g['min'] ?? 0));
+    $f['max'] = max(0, (int) ($g['max'] ?? 0));
+    $f['seats'] = max(0, (int) ($g['seats'] ?? 0));
+    $s = (string) ($g['sort'] ?? '');
+    $f['sort'] = in_array($s, ['price_asc', 'price_desc', 'rating', 'newest'], true) ? $s : 'newest';
+    return $f;
+}
+
+function active_filter_count(array $f): int
+{
+    $n = 0;
+    foreach (['category', 'brand', 'location', 'transmission', 'fuel'] as $k) {
+        $n += $f[$k] !== '' ? 1 : 0;
+    }
+    $n += ($f['min'] > 0 || $f['max'] > 0) ? 1 : 0;
+    $n += $f['seats'] > 0 ? 1 : 0;
+    $n += ($f['pickup'] !== '' && $f['return'] !== '') ? 1 : 0;
+    return $n;
+}
+
+function cars_search(array $f, int $limit = 0): array
+{
+    $where = ["c.status = 'approved'"];
+    $types = '';
+    $p = [];
+
+    if ($f['q'] !== '') {
+        $like = '%' . $f['q'] . '%';
+        $where[] = "(c.brand LIKE ? OR c.model LIKE ? OR CONCAT(c.brand, ' ', c.model) LIKE ? OR c.location LIKE ? OR cat.name LIKE ?)";
+        $types .= 'sssss';
+        array_push($p, $like, $like, $like, $like, $like);
+    }
+    if ($f['category'] !== '') { $where[] = 'cat.slug = ?';       $types .= 's'; $p[] = $f['category']; }
+    if ($f['brand'] !== '')    { $where[] = 'c.brand = ?';        $types .= 's'; $p[] = $f['brand']; }
+    if ($f['location'] !== '') { $where[] = 'c.location = ?';     $types .= 's'; $p[] = $f['location']; }
+    if ($f['transmission'] !== '') { $where[] = 'c.transmission = ?'; $types .= 's'; $p[] = $f['transmission']; }
+    if ($f['fuel'] !== '')     { $where[] = 'c.fuel = ?';         $types .= 's'; $p[] = $f['fuel']; }
+    if ($f['min'] > 0)         { $where[] = 'c.price_per_day >= ?'; $types .= 'i'; $p[] = $f['min']; }
+    if ($f['max'] > 0)         { $where[] = 'c.price_per_day <= ?'; $types .= 'i'; $p[] = $f['max']; }
+    if ($f['seats'] > 0)       { $where[] = 'c.seats >= ?';       $types .= 'i'; $p[] = $f['seats']; }
+
+    if ($f['pickup'] !== '' && $f['return'] !== '' && $f['pickup'] <= $f['return']) {
+        // hide cars with an accepted/paid/active booking that overlaps the requested dates
+        $where[] = "NOT EXISTS (SELECT 1 FROM bookings b WHERE b.car_id = c.id
+                     AND b.status IN ('accepted','paid','active')
+                     AND b.start_date < ? AND b.end_date > ?)";
+        $types .= 'ss';
+        array_push($p, $f['return'], $f['pickup']);
+    }
+
+    $order = match ($f['sort']) {
+        'price_asc'  => 'c.price_per_day ASC',
+        'price_desc' => 'c.price_per_day DESC',
+        'rating'     => 'rating DESC, reviews DESC',
+        default      => 'c.id DESC',
+    };
+
+    $sql = "SELECT c.*, cat.name AS category, cat.slug AS category_slug,
+                   (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.car_id = c.id) AS rating,
+                   (SELECT COUNT(*) FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.car_id = c.id) AS reviews,
+                   (SELECT file_path FROM car_images i WHERE i.car_id = c.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS image
+              FROM cars c JOIN categories cat ON cat.id = c.category_id
+             WHERE " . implode(' AND ', $where) . " ORDER BY $order";
+    if ($limit > 0) {
+        $sql .= ' LIMIT ' . $limit;
+    }
+    return db_all($sql, $types, $p);
+}
+
+function car_find(int $id): ?array
+{
+    return db_one(
+        "SELECT c.*, cat.name AS category, cat.slug AS category_slug, u.full_name AS owner_name,
+                (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.car_id = c.id) AS rating,
+                (SELECT COUNT(*) FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.car_id = c.id) AS reviews,
+                (SELECT file_path FROM car_images i WHERE i.car_id = c.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS image
+           FROM cars c
+           JOIN categories cat ON cat.id = c.category_id
+           JOIN users u ON u.id = c.owner_id
+          WHERE c.id = ? AND c.status = 'approved'",
+        'i',
+        [$id]
+    );
+}
+
+/* ------------------------------------------------------------- icons */
+
+/**
+ * Inline a Heroicons (MIT, v2.1.5) SVG from assets/icons/{outline|solid}/<name>.svg.
+ * Icons inherit the text colour (currentColor) and are sized with CSS (.icon).
+ */
+function icon(string $name, string $class = '', bool $solid = false): string
+{
+    static $cache = [];
+    $style = $solid ? 'solid' : 'outline';
+    $key = $style . '/' . $name;
+    if (!isset($cache[$key])) {
+        $file = __DIR__ . '/../assets/icons/' . $key . '.svg';
+        $cache[$key] = (preg_match('/^[a-z0-9-]+$/', $name) && is_file($file)) ? trim((string) file_get_contents($file)) : '';
+    }
+    return str_replace('<svg ', '<svg class="icon ' . e($class) . '" ', $cache[$key]);
+}
+
+/* --------------------------------------------------------- car imagery */
+
+function car_image(array $car, string $class = ''): string
+{
+    if (!empty($car['image'])) {
+        return '<img class="car-photo ' . e($class) . '" src="' . e(url($car['image'])) . '" alt="' . e($car['brand'] . ' ' . $car['model']) . '" loading="lazy">';
+    }
+    // No photo uploaded yet: neutral placeholder (not an illustration).
+    return '<div class="car-photo car-nophoto ' . e($class) . '">' . icon('photo') . '<span>Photo coming soon</span></div>';
+}
+
+function rating_badge(?string $rating, int $count): string
+{
+    if ($rating === null || $count === 0) {
+        return '<span class="rating rating-new">New</span>';
+    }
+    return '<span class="rating"><span class="star">' . icon('star', '', true) . '</span> ' . e($rating) . ' <small>(' . $count . ')</small></span>';
+}
+
+/** One vehicle card (used on the home page, listing and related cars). */
+function car_card(array $c): string
+{
+    ob_start(); ?>
+    <article class="car-card">
+        <div class="car-card-top">
+            <span class="chip chip-loc"><?= icon('map-pin', '', true) ?> <?= e($c['location']) ?></span>
+            <?= rating_badge($c['rating'] ?? null, (int) ($c['reviews'] ?? 0)) ?>
+            <button type="button" class="fav" data-fav="<?= (int) $c['id'] ?>" aria-label="Save to favourites"><?= icon('heart', '', true) ?></button>
+        </div>
+        <a class="car-card-img" href="<?= e(url('pages/car_details.php?id=' . (int) $c['id'])) ?>">
+            <?= car_image($c) ?>
+        </a>
+        <div class="car-card-body">
+            <div>
+                <h3><a href="<?= e(url('pages/car_details.php?id=' . (int) $c['id'])) ?>"><?= e($c['brand'] . ' ' . $c['model']) ?></a></h3>
+                <p class="specs"><?= e($c['year']) ?> · <?= e($c['transmission']) ?> · <?= e($c['fuel']) ?> · <?= (int) $c['seats'] ?> seats</p>
+            </div>
+            <div class="price"><strong><?= e(money($c['price_per_day'])) ?></strong><small>/ day</small></div>
+        </div>
+        <a class="btn btn-accent btn-block car-card-rent" href="<?= e(url('pages/car_details.php?id=' . (int) $c['id'])) ?>">Rent this car</a>
+    </article>
+    <?php
+    return (string) ob_get_clean();
+}

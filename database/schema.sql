@@ -1,0 +1,101 @@
+-- Car Connect schema (MySQL, utf8mb4, InnoDB). Safe to re-run: uses IF NOT EXISTS.
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  full_name     VARCHAR(120) NOT NULL,
+  email         VARCHAR(190) NOT NULL UNIQUE,
+  phone         VARCHAR(30)  NOT NULL DEFAULT '',
+  password_hash VARCHAR(255) NOT NULL,
+  role          ENUM('renter','owner','admin') NOT NULL DEFAULT 'renter',
+  status        ENUM('pending','active','suspended') NOT NULL DEFAULT 'active',
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS owner_profiles (
+  user_id         INT UNSIGNED PRIMARY KEY,
+  national_id     VARCHAR(40)  NOT NULL DEFAULT '',
+  license_no      VARCHAR(40)  NOT NULL DEFAULT '',
+  id_document     VARCHAR(255) NULL,
+  address         VARCHAR(190) NOT NULL DEFAULT '',
+  approval_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  reviewed_by     INT UNSIGNED NULL,
+  reviewed_at     DATETIME NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS categories (
+  id    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name  VARCHAR(60) NOT NULL,
+  slug  VARCHAR(60) NOT NULL UNIQUE,
+  icon  VARCHAR(10) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS cars (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  owner_id      INT UNSIGNED NOT NULL,
+  category_id   INT UNSIGNED NOT NULL,
+  brand         VARCHAR(60)  NOT NULL,
+  model         VARCHAR(80)  NOT NULL,
+  year          SMALLINT UNSIGNED NOT NULL,
+  plate_no      VARCHAR(20)  NOT NULL UNIQUE,
+  transmission  ENUM('Automatic','Manual') NOT NULL DEFAULT 'Automatic',
+  fuel          ENUM('Petrol','Diesel','Hybrid','Electric') NOT NULL DEFAULT 'Petrol',
+  seats         TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  price_per_day INT UNSIGNED NOT NULL,              -- in RWF
+  location      VARCHAR(80)  NOT NULL,
+  description   TEXT NULL,
+  color         CHAR(7) NOT NULL DEFAULT '#444444', -- used by the placeholder illustration
+  status        ENUM('pending','approved','rejected','hidden') NOT NULL DEFAULT 'pending',
+  is_featured   TINYINT(1) NOT NULL DEFAULT 0,      -- shown in the home page hero (admin choice)
+  hero_image    VARCHAR(255) NULL,                  -- transparent PNG cut-out used as the hero background
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_cars_status (status),
+  INDEX idx_cars_search (status, category_id, price_per_day),
+  FOREIGN KEY (owner_id)    REFERENCES users(id)      ON DELETE CASCADE,
+  FOREIGN KEY (category_id) REFERENCES categories(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS car_images (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  car_id     INT UNSIGNED NOT NULL,
+  file_path  VARCHAR(255) NOT NULL,
+  is_primary TINYINT(1) NOT NULL DEFAULT 0,
+  FOREIGN KEY (car_id) REFERENCES cars(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bookings (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  car_id      INT UNSIGNED NOT NULL,
+  renter_id   INT UNSIGNED NOT NULL,
+  start_date  DATE NOT NULL,
+  end_date    DATE NOT NULL,
+  days        SMALLINT UNSIGNED NOT NULL,
+  total_price INT UNSIGNED NOT NULL,                -- RWF
+  commission  INT UNSIGNED NOT NULL DEFAULT 0,      -- RWF kept by the platform
+  note        VARCHAR(255) NOT NULL DEFAULT '',
+  status      ENUM('pending','accepted','rejected','paid','active','completed','cancelled') NOT NULL DEFAULT 'pending',
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_bookings_car_dates (car_id, start_date, end_date),
+  FOREIGN KEY (car_id)    REFERENCES cars(id)  ON DELETE CASCADE,
+  FOREIGN KEY (renter_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id INT UNSIGNED NOT NULL,
+  amount     INT UNSIGNED NOT NULL,
+  method     VARCHAR(30) NOT NULL DEFAULT '',
+  reference  VARCHAR(80) NOT NULL DEFAULT '',
+  status     ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking_id INT UNSIGNED NOT NULL UNIQUE,
+  rating     TINYINT UNSIGNED NOT NULL,
+  comment    VARCHAR(500) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
