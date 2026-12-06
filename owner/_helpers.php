@@ -36,3 +36,10 @@ function owner_context(): array
         'notifications' => $notifications,
     ];
 }
+
+function owner_private_document_directory(): string
+{
+    $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $storageRoot = $documentRoot !== false ? dirname($documentRoot) : dirname(__DIR__, 2);
+    return $storageRoot . DIRECTORY_SEPARATOR . 'car_connect_private' . DIRECTORY_SEPARATOR . 'owner_ids';
+}

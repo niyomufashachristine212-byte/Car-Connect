@@ -3,16 +3,32 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/_helpers.php';
 
-function owner_store_car_images(array $files): array
+function owner_store_car_images(array $files, bool $required = true): array
 {
+    if (!$required && !$files) {
+        return [];
+    }
     if (!isset($files['name'], $files['tmp_name'], $files['error'], $files['size'])
         || !is_array($files['name']) || !is_array($files['tmp_name'])
         || !is_array($files['error']) || !is_array($files['size'])) {
+        if (!$required && !$files) {
+            return [];
+        }
         throw new RuntimeException('Choose between one and five car photos.');
     }
 
     if (count($files['name']) > 5) {
         throw new RuntimeException('You can upload up to five photos.');
+    }
+    $hasUpload = false;
+    foreach ($files['error'] as $error) {
+        if ((int) $error !== UPLOAD_ERR_NO_FILE) {
+            $hasUpload = true;
+            break;
+        }
+    }
+    if (!$hasUpload && !$required) {
+        return [];
     }
 
     $mimeExtensions = [
@@ -65,7 +81,7 @@ function owner_store_car_images(array $files): array
             $paths[] = 'uploads/cars/' . $fileName;
         }
 
-        if (!$paths) {
+        if (!$paths && $required) {
             throw new RuntimeException('Upload at least one car photo.');
         }
     } catch (Throwable $ex) {
