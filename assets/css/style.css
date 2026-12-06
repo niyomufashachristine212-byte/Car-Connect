@@ -121,7 +121,12 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--ink); outli
 
 /* Flash */
 .flash-wrap { position: fixed; z-index: 100; top: 176px; right: max(20px, calc((100vw - 1240px) / 2)); width: min(440px, calc(100vw - 40px)); max-height: calc(100vh - 190px); overflow-y: auto; margin: 0; display: grid; gap: 8px; pointer-events: none; }
-.flash { padding: 12px 18px; border-radius: 10px; font-weight: 600; font-size: .92rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.16); pointer-events: auto; }
+.flash { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 10px; font-weight: 600; font-size: .92rem; background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.16); pointer-events: auto; transition: opacity .2s ease, transform .2s ease; }
+.flash.is-dismissing { opacity: 0; transform: translateY(-5px); }
+.flash-close { display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; opacity: .7; }
+.flash-close:hover { background: rgba(0,0,0,.06); opacity: 1; }
+.flash-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.flash-close .icon { width: 14px; height: 14px; }
 .flash-success { background: #e6f6ee; border-color: #bfe5d1; color: #14663f; }
 .flash-error { background: #fdeceb; border-color: #f5c6c2; color: #a3261c; }
 .flash-info { background: #f3f3f5; border-color: #d4d4d8; color: #333338; }

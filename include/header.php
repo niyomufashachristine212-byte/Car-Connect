@@ -203,7 +203,10 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
 <?php $__flash = flash_get(); if ($__flash): ?>
     <div class="container flash-wrap" aria-live="polite">
         <?php foreach ($__flash as $f): ?>
-            <div class="flash flash-<?= e($f['type']) ?>"><?= e($f['message']) ?></div>
+            <div class="flash flash-<?= e($f['type']) ?>">
+                <span><?= e($f['message']) ?></span>
+                <button class="flash-close" type="button" aria-label="Close notification"><?= icon('x-mark', 'icon-xs') ?></button>
+            </div>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>

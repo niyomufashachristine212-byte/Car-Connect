@@ -45,6 +45,29 @@
     document.addEventListener('click', function () { ud.classList.remove('open'); });
   }
 
+  // ---- Flash notifications -------------------------------------------------
+  document.querySelectorAll('.flash-wrap .flash').forEach(function (flash) {
+    var wrap = flash.parentNode;
+    var timer = window.setTimeout(dismissFlash, 5000);
+    var close = flash.querySelector('.flash-close');
+
+    function dismissFlash() {
+      if (!flash.parentNode || flash.classList.contains('is-dismissing')) return;
+      flash.classList.add('is-dismissing');
+      window.setTimeout(function () {
+        if (flash.parentNode) flash.parentNode.removeChild(flash);
+        if (wrap.parentNode && !wrap.querySelector('.flash')) wrap.parentNode.removeChild(wrap);
+      }, 200);
+    }
+
+    if (close) {
+      close.addEventListener('click', function () {
+        window.clearTimeout(timer);
+        dismissFlash();
+      });
+    }
+  });
+
   // ---- Rotating featured hero cars -----------------------------------------
   var heroImages = Array.prototype.slice.call(document.querySelectorAll('.hero-bg-car[data-hero-slide]'));
   var heroCards = Array.prototype.slice.call(document.querySelectorAll('.fc-2[data-hero-slide]'));
