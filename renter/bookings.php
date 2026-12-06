@@ -33,7 +33,7 @@ require __DIR__ . '/../include/header.php';
         <?php else: ?>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Car</th><th>Location</th><th>Dates</th><th>Days</th><th>Total</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Car</th><th>Location</th><th>Dates</th><th>Days</th><th>Total</th><th>Status</th><th>Payment</th></tr></thead>
                     <tbody>
                     <?php foreach ($bookings as $b): ?>
                         <tr>
@@ -43,6 +43,15 @@ require __DIR__ . '/../include/header.php';
                             <td><?= (int) $b['days'] ?></td>
                             <td><b><?= e(money($b['total_price'])) ?></b></td>
                             <td><span class="status status-<?= e($b['status']) ?>"><?= e($b['status']) ?></span></td>
+                            <td>
+                                <?php if ($b['status'] === 'accepted'): ?>
+                                    <a class="btn btn-accent btn-sm" href="<?= e(url('pages/pay.php?booking=' . (int) $b['id'])) ?>">Pay now (demo)</a>
+                                <?php elseif (in_array($b['status'], ['paid', 'active', 'completed'], true)): ?>
+                                    <span class="status status-paid">Paid</span>
+                                <?php else: ?>
+                                    <span class="fine">Not available</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

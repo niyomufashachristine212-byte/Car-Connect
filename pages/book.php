@@ -57,7 +57,7 @@ try {
     }
 
     // Price is always computed on the server.
-    $days  = max(1, (int) ((new DateTime($start))->diff(new DateTime($end))->days));
+    $days  = max(1, (int) ((strtotime($end) - strtotime($start)) / 86400));
     $total = $days * (int) $car['price_per_day'];
     $fee   = (int) round($total * COMMISSION_RATE);
 

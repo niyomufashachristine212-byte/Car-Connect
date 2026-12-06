@@ -256,6 +256,18 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--ink); outli
 .book-card { position: sticky; top: 150px; }
 .book-price { font-size: 1.9rem; font-weight: 800; }
 .book-price small { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.payment-panel { max-width: 640px; margin: 34px auto 60px; }
+.payment-panel h1 { font-size: 1.8rem; font-weight: 800; }
+.payment-intro { margin-top: 8px; color: var(--muted); }
+.payment-summary { margin-top: 22px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.payment-summary > div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 16px; }
+.payment-summary > div + div { border-top: 1px solid var(--line); }
+.payment-summary span { color: var(--muted); }
+.payment-summary strong { text-align: right; }
+.payment-summary .payment-total { background: var(--bg); font-size: 1.08rem; }
+.payment-demo-note { margin: 18px 0; padding: 13px 15px; border-left: 4px solid var(--accent); background: #fff7e6; color: #5b430e; font-weight: 600; }
+.payment-state { margin: 18px 0; font-weight: 700; }
+.payment-back { display: inline-flex; margin-top: 18px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .form { display: grid; gap: 14px; margin-top: 18px; }
 .total-box { background: var(--bg); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
 .total-box div { display: flex; justify-content: space-between; }

@@ -160,7 +160,7 @@ function valid_date(string $s): bool
 function booking_end_exclusive(string $start, string $end): string
 {
     return $start === $end
-        ? (new DateTimeImmutable($end))->modify('+1 day')->format('Y-m-d')
+        ? date('Y-m-d', strtotime($end . ' +1 day'))
         : $end;
 }
 
