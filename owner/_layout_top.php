@@ -49,7 +49,7 @@ $navigation = [
 
             <div class="owner-top-actions">
                 <div class="owner-menu">
-                    <button class="owner-icon-button" type="button" aria-label="Booking notifications"
+                    <button class="owner-icon-button" type="button" aria-label="Booking notifications (<?= (int) $ownerContext['pending_count'] ?> pending)"
                             aria-haspopup="true" aria-expanded="false" aria-controls="ownerNotifications"
                             data-owner-menu-toggle>
                         <?= icon('bell') ?>
