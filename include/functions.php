@@ -113,7 +113,7 @@ function current_user(): ?array
     if ($user === false) {
         $user = null;
         if (!empty($_SESSION['user_id'])) {
-            $user = db_one('SELECT id, full_name, email, phone, role, status FROM users WHERE id = ?', 'i', [(int) $_SESSION['user_id']]);
+            $user = db_one('SELECT id, full_name, email, phone, profile_photo, role, status FROM users WHERE id = ?', 'i', [(int) $_SESSION['user_id']]);
             if ($user === null || $user['status'] === 'suspended') {
                 unset($_SESSION['user_id']);
                 $user = null;

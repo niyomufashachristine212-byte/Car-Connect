@@ -32,6 +32,16 @@ do {
         mysqli_free_result($res);
     }
 } while (mysqli_more_results($conn) && mysqli_next_result($conn));
+foreach ([
+    ['users', 'profile_photo', "VARCHAR(255) NULL AFTER phone"],
+    ['owner_profiles', 'id_type', "ENUM('national_id','passport') NULL DEFAULT NULL AFTER user_id"],
+] as [$table, $column, $definition]) {
+    $result = mysqli_query($conn, "SHOW COLUMNS FROM `$table` LIKE '$column'");
+    if (mysqli_num_rows($result) === 0) {
+        mysqli_query($conn, "ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+    }
+    mysqli_free_result($result);
+}
 echo "Schema ready.\n";
 
 // ---- 2. demo data (only on an empty database) -----------------------------

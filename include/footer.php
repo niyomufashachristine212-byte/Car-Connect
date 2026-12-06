@@ -19,6 +19,7 @@
         <div>
             <h4>Company</h4>
             <a href="<?= e(url('pages/register.php?role=owner')) ?>">List your car</a>
+            <?php if ($__user && $__user['role'] === 'owner'): ?><a href="<?= e(url('owner/profile.php')) ?>">My profile</a><?php endif; ?>
             <a href="<?= e(url($__registerUrl)) ?>">Create account</a>
             <a href="<?= e(url($__loginUrl)) ?>">Login</a>
             <a href="<?= e(url('index.php#how')) ?>">How it works</a>

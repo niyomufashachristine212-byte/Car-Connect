@@ -77,12 +77,17 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                 <?php if ($__user): ?>
                     <div class="user-menu">
                         <button type="button" class="btn btn-dark" id="userToggle" aria-expanded="false">
-                            <span class="avatar"><?= e(mb_strtoupper(mb_substr($__user['full_name'], 0, 1))) ?></span>
+                            <?php if (!empty($__user['profile_photo'])): ?>
+                                <img class="avatar avatar-photo" src="<?= e(url($__user['profile_photo'])) ?>" alt="">
+                            <?php else: ?>
+                                <span class="avatar"><?= e(mb_strtoupper(mb_substr($__user['full_name'], 0, 1))) ?></span>
+                            <?php endif; ?>
                             <span class="user-name"><?= e(explode(' ', $__user['full_name'])[0]) ?></span>
                             <?= icon('chevron-down', 'icon-xs') ?>
                         </button>
                         <div class="user-dropdown" id="userDropdown">
                             <a href="<?= e(url(dashboard_url($__user))) ?>"><?= $__user['role'] === 'owner' ? 'Owner dashboard' : 'My bookings' ?></a>
+                            <?php if ($__user['role'] === 'owner'): ?><a href="<?= e(url('owner/profile.php')) ?>">My profile</a><?php endif; ?>
                             <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                         </div>
                     </div>

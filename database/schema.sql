@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   full_name     VARCHAR(120) NOT NULL,
   email         VARCHAR(190) NOT NULL UNIQUE,
   phone         VARCHAR(30)  NOT NULL DEFAULT '',
+  profile_photo VARCHAR(255) NULL,
   password_hash VARCHAR(255) NOT NULL,
   role          ENUM('renter','owner','admin') NOT NULL DEFAULT 'renter',
   status        ENUM('pending','active','suspended') NOT NULL DEFAULT 'active',
@@ -13,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS owner_profiles (
   user_id         INT UNSIGNED PRIMARY KEY,
+  id_type         ENUM('national_id','passport') NULL DEFAULT NULL,
   national_id     VARCHAR(40)  NOT NULL DEFAULT '',
   license_no      VARCHAR(40)  NOT NULL DEFAULT '',
   id_document     VARCHAR(255) NULL,

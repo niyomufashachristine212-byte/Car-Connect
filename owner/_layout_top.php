@@ -15,6 +15,7 @@ $navigation = [
     'add_vehicle' => ['Add a car', 'photo', 'vehicle_create.php'],
     'bookings' => ['Booking requests', 'calendar-days', 'bookings.php'],
     'earnings' => ['Earnings', 'banknotes', 'earnings.php'],
+    'profile' => ['My profile', 'user', 'profile.php'],
 ];
 ?>
 <div class="owner-layout">
@@ -80,13 +81,18 @@ $navigation = [
                 <div class="owner-menu">
                     <button class="owner-profile-button" type="button" aria-haspopup="true" aria-expanded="false"
                             aria-controls="ownerProfileMenu" data-owner-menu-toggle>
-                        <span class="owner-avatar"><?= e(mb_strtoupper(mb_substr($fullName, 0, 1))) ?></span>
+                        <?php if (!empty($user['profile_photo'])): ?>
+                            <img class="owner-avatar owner-avatar-photo" src="<?= e(url($user['profile_photo'])) ?>" alt="">
+                        <?php else: ?>
+                            <span class="owner-avatar"><?= e(mb_strtoupper(mb_substr($fullName, 0, 1))) ?></span>
+                        <?php endif; ?>
                         <span class="owner-profile-name"><b><?= e($firstName) ?></b><small>Car owner</small></span>
                         <?= icon('chevron-down', 'icon-xs') ?>
                     </button>
                     <div class="owner-popover owner-profile-menu" id="ownerProfileMenu" hidden>
                         <a href="<?= e(url('owner/dashboard.php')) ?>">Owner dashboard</a>
                         <a href="<?= e(url('owner/vehicles.php')) ?>">My vehicles</a>
+                        <a href="<?= e(url('owner/profile.php')) ?>">My profile</a>
                         <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                     </div>
                 </div>
