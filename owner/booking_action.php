@@ -29,6 +29,7 @@ if ($bookingId < 1 || !in_array($decision, ['accept', 'reject', 'cancel', 'hando
     redirect($back);
 }
 
+$reason = mb_substr(trim((string) ($_POST['reason'] ?? '')), 0, 255);
 $messages = [
     'accept' => 'Booking approved. The renter can now pay.',
     'reject' => 'Booking request declined.',
@@ -70,7 +71,6 @@ try {
                 throw new RuntimeException('Another approved booking overlaps these dates.');
             }
         }
-        $reason = mb_substr(trim((string) ($_POST['reason'] ?? '')), 0, 255);
         db_exec(
             "UPDATE bookings SET status = ?, cancel_reason = ? WHERE id = ? AND status = 'pending'",
             'ssi',
@@ -80,7 +80,6 @@ try {
         if (!in_array($status, ['accepted', 'paid'], true)) {
             throw new RuntimeException('Only approved or paid bookings that have not started can be cancelled.');
         }
-        $reason = trim((string) ($_POST['reason'] ?? ''));
         if (mb_strlen($reason) < 5) {
             throw new RuntimeException('Tell the renter why you are cancelling (at least 5 characters).');
         }
@@ -106,6 +105,19 @@ try {
             'si',
             [$note, $bookingId]
         );
+    }
+    $p = booking_parties($bookingId);
+    $renterLink = 'renter/booking.php?id=' . $bookingId;
+    $when = date('j M', strtotime($p['start_date'])) . ' – ' . date('j M Y', strtotime($p['end_date']));
+    match ($decision) {
+        'accept' => notify((int) $p['renter_id'], 'booking', 'Booking approved – pay to confirm', 'The owner approved your ' . $p['car'] . ' for ' . $when . '. Pay now to reserve it.', $renterLink),
+        'reject' => notify((int) $p['renter_id'], 'cancel', 'Booking request declined', 'The owner declined your ' . $p['car'] . ' request for ' . $when . ($reason !== '' ? ': "' . $reason . '"' : '.'), $renterLink),
+        'cancel' => notify((int) $p['renter_id'], 'cancel', 'Booking cancelled by owner', 'Your ' . $p['car'] . ' booking for ' . $when . ' was cancelled: "' . $reason . '". Any payment is refunded in full.', $renterLink),
+        'handover' => notify((int) $p['renter_id'], 'pickup', 'Car handed over', 'The owner recorded the hand-over of ' . $p['car'] . '. Return it by ' . date('j M Y', strtotime($p['end_date'])) . '.', $renterLink),
+        'confirm_return' => notify((int) $p['renter_id'], 'return', 'Return confirmed – rental complete', 'The owner confirmed ' . $p['car'] . ' is back. Tell others how it went by leaving a review.', $renterLink),
+    };
+    if ($decision === 'cancel') {
+        notify_admins('cancel', 'Owner cancelled a booking', '#' . $bookingId . ' ' . $p['car'] . ' by ' . $p['owner_name'] . ': ' . $reason, 'admin/booking.php?id=' . $bookingId);
     }
     mysqli_commit($conn);
 } catch (RuntimeException $ex) {

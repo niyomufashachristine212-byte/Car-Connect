@@ -17,8 +17,14 @@ CREATE TABLE IF NOT EXISTS owner_profiles (
   id_type         ENUM('national_id','passport') NULL DEFAULT NULL,
   national_id     VARCHAR(40)  NOT NULL DEFAULT '',
   license_no      VARCHAR(40)  NOT NULL DEFAULT '',
-  id_document     VARCHAR(255) NULL,
+  id_document     VARCHAR(255) NULL,               -- KYC: front of ID / passport photo page (private file name)
+  id_document_back VARCHAR(255) NULL,              -- KYC: back of national ID (private file name)
+  selfie_document VARCHAR(255) NULL,               -- KYC: selfie holding the ID (private file name)
+  date_of_birth   DATE NULL,
+  district        VARCHAR(40)  NOT NULL DEFAULT '',
   address         VARCHAR(190) NOT NULL DEFAULT '',
+  kyc_submitted_at DATETIME NULL,
+  review_note     VARCHAR(255) NOT NULL DEFAULT '', -- admin's reason when KYC is rejected
   approval_status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   reviewed_by     INT UNSIGNED NULL,
   reviewed_at     DATETIME NULL,
@@ -47,6 +53,14 @@ CREATE TABLE IF NOT EXISTS cars (
   location      VARCHAR(80)  NOT NULL,
   description   TEXT NULL,
   color         CHAR(7) NOT NULL DEFAULT '#444444', -- used by the placeholder illustration
+  exterior_color VARCHAR(30) NOT NULL DEFAULT '',
+  mileage_km    INT UNSIGNED NULL,
+  doors         TINYINT UNSIGNED NULL,
+  engine        VARCHAR(30)  NOT NULL DEFAULT '',  -- e.g. 2.0L
+  features      VARCHAR(500) NOT NULL DEFAULT '',  -- comma-separated keys from car_feature_options()
+  insurance     ENUM('comprehensive','third_party') NULL,
+  pickup_address VARCHAR(190) NOT NULL DEFAULT '',
+  min_days      TINYINT UNSIGNED NOT NULL DEFAULT 1,
   status        ENUM('pending','approved','rejected','hidden') NOT NULL DEFAULT 'pending',
   is_available  TINYINT(1) NOT NULL DEFAULT 1,
   is_featured   TINYINT(1) NOT NULL DEFAULT 0,      -- shown in the home page hero (admin choice)
@@ -122,4 +136,17 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   is_read    TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NOT NULL,
+  type       VARCHAR(30)  NOT NULL,               -- picks the icon: booking, payment, pickup, return, cancel, review, account, car, issue, message
+  title      VARCHAR(150) NOT NULL,
+  body       VARCHAR(300) NOT NULL DEFAULT '',
+  link       VARCHAR(255) NOT NULL DEFAULT '',    -- app-relative path opened from the notification
+  is_read    TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notifications_user (user_id, is_read, created_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

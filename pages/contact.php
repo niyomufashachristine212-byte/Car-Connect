@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'issss',
             [$user ? (int) $user['id'] : null, $old['name'], $old['email'], $old['subject'], $old['message']]
         );
+        notify_admins('message', 'New message: ' . $old['subject'], $old['name'] . ' (' . $old['email'] . ')', 'admin/messages.php');
         flash_set('success', 'Thank you! Your message was sent. We usually reply within one business day.');
         redirect('pages/contact.php');
     }

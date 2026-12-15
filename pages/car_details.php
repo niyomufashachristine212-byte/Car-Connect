@@ -71,6 +71,12 @@ require __DIR__ . '/../include/header.php';
                             <tr><th scope="row">Transmission</th><td><?= e($car['transmission']) ?></td></tr>
                             <tr><th scope="row">Fuel type</th><td><?= e($car['fuel']) ?></td></tr>
                             <tr><th scope="row">Year</th><td><?= e($car['year']) ?></td></tr>
+                            <?php if ($car['exterior_color'] !== ''): ?><tr><th scope="row">Colour</th><td><?= e($car['exterior_color']) ?></td></tr><?php endif; ?>
+                            <?php if ($car['engine'] !== ''): ?><tr><th scope="row">Engine</th><td><?= e($car['engine']) ?></td></tr><?php endif; ?>
+                            <?php if ($car['doors'] !== null): ?><tr><th scope="row">Doors</th><td><?= (int) $car['doors'] ?></td></tr><?php endif; ?>
+                            <?php if ($car['mileage_km'] !== null): ?><tr><th scope="row">Mileage</th><td><?= e(number_format((int) $car['mileage_km'])) ?> km</td></tr><?php endif; ?>
+                            <tr><th scope="row">Insurance</th><td><?= e(insurance_label($car['insurance'])) ?></td></tr>
+                            <tr><th scope="row">Minimum rental</th><td><?= (int) $car['min_days'] ?> day<?= (int) $car['min_days'] === 1 ? '' : 's' ?></td></tr>
                             <tr><th scope="row">Category</th><td><?= e($car['category']) ?></td></tr>
                             <tr><th scope="row">Location</th><td><?= e($car['location']) ?></td></tr>
                             <tr><th scope="row">Owner</th><td><?= e(explode(' ', $car['owner_name'])[0]) ?></td></tr>
@@ -78,6 +84,16 @@ require __DIR__ . '/../include/header.php';
                     </table>
                 </div>
             </div>
+
+            <?php $featureLabels = car_feature_labels((string) $car['features']); ?>
+            <?php if ($featureLabels): ?>
+                <div class="panel">
+                    <h2>Features &amp; equipment</h2>
+                    <ul class="feature-list">
+                        <?php foreach ($featureLabels as $label): ?><li><?= icon('check-circle') ?> <?= e($label) ?></li><?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
 
             <div class="panel">
                 <h2>About this car</h2>
@@ -102,6 +118,7 @@ require __DIR__ . '/../include/header.php';
 
         <aside class="panel book-card">
             <div class="book-price"><?= e(money($car['price_per_day'])) ?> <small>/ day</small></div>
+            <?php if ((int) $car['min_days'] > 1): ?><p class="fine" style="text-align:left;margin-top:6px">Minimum rental: <?= (int) $car['min_days'] ?> days</p><?php endif; ?>
 
             <?php if ($isOwnCar): ?>
                 <p class="fine" style="margin-top:18px">This is your own listing.</p>

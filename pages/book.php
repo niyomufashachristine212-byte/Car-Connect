@@ -43,7 +43,7 @@ $returnExclusive = booking_end_exclusive($start, $end);
 mysqli_begin_transaction($conn);
 try {
     // Lock the car row so two renters cannot book the same dates at the same time.
-    $car = db_one("SELECT id, owner_id, price_per_day FROM cars WHERE id = ? AND status = 'approved' AND is_available = 1 FOR UPDATE", 'i', [$carId]);
+    $car = db_one("SELECT id, owner_id, brand, model, price_per_day, min_days FROM cars WHERE id = ? AND status = 'approved' AND is_available = 1 FOR UPDATE", 'i', [$carId]);
     if ($car === null) {
         throw new RuntimeException('This car is no longer available.');
     }
@@ -63,14 +63,24 @@ try {
 
     // Price is always computed on the server.
     $days  = booking_days($start, $end);
+    if ($days < (int) $car['min_days']) {
+        throw new RuntimeException('This car must be rented for at least ' . (int) $car['min_days'] . ' days.');
+    }
     $total = $days * (int) $car['price_per_day'];
     $fee   = (int) round($total * COMMISSION_RATE);
 
-    db_exec(
+    $newBookingId = db_exec(
         "INSERT INTO bookings (car_id, renter_id, start_date, end_date, days, total_price, commission, note, status)
          VALUES (?,?,?,?,?,?,?,?,'pending')",
         'iissiiis',
         [$carId, (int) $user['id'], $start, $end, $days, $total, $fee, $note]
+    );
+    notify(
+        (int) $car['owner_id'],
+        'booking',
+        'New booking request',
+        $user['full_name'] . ' wants your ' . $car['brand'] . ' ' . $car['model'] . ' from ' . date('j M', strtotime($start)) . ' to ' . date('j M Y', strtotime($end)) . ' (' . money($total) . ').',
+        'owner/booking.php?id=' . $newBookingId
     );
     mysqli_commit($conn);
 } catch (RuntimeException $ex) {
@@ -85,4 +95,4 @@ try {
 }
 
 flash_set('success', 'Booking request sent! The owner will confirm it shortly.');
-redirect('renter/bookings.php');
+redirect('renter/booking.php?id=' . $newBookingId);

@@ -490,3 +490,143 @@ function booking_timeline(array $b): string
     }
     return $html . '</ol>';
 }
+
+/* ------------------------------------------------------ notifications */
+
+/** Store a notification for one user. $link is an app-relative path (e.g. renter/booking.php?id=5). */
+function notify(int $userId, string $type, string $title, string $body = '', string $link = ''): void
+{
+    if ($userId < 1) {
+        return;
+    }
+    db_exec(
+        'INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)',
+        'issss',
+        [$userId, mb_substr($type, 0, 30), mb_substr($title, 0, 150), mb_substr($body, 0, 300), mb_substr($link, 0, 255)]
+    );
+}
+
+/** Notify every active administrator. */
+function notify_admins(string $type, string $title, string $body = '', string $link = ''): void
+{
+    foreach (db_all("SELECT id FROM users WHERE role = 'admin' AND status = 'active'") as $admin) {
+        notify((int) $admin['id'], $type, $title, $body, $link);
+    }
+}
+
+/** Renter, owner and car names for a booking, used to word notifications. */
+function booking_parties(int $bookingId): ?array
+{
+    return db_one(
+        "SELECT b.id, b.renter_id, c.owner_id, CONCAT(c.brand, ' ', c.model) AS car, b.start_date, b.end_date,
+                r.full_name AS renter_name, o.full_name AS owner_name
+           FROM bookings b JOIN cars c ON c.id = b.car_id
+           JOIN users r ON r.id = b.renter_id JOIN users o ON o.id = c.owner_id
+          WHERE b.id = ?",
+        'i',
+        [$bookingId]
+    );
+}
+
+function notification_icon(string $type): string
+{
+    return match ($type) {
+        'booking' => 'calendar-days',
+        'payment', 'refund' => 'banknotes',
+        'pickup', 'car' => 'truck',
+        'return' => 'key',
+        'cancel' => 'x-mark',
+        'review' => 'star',
+        'account' => 'shield-check',
+        'issue' => 'flag',
+        'message' => 'envelope',
+        default => 'bell',
+    };
+}
+
+function notifications_unread_count(int $userId): int
+{
+    $row = db_one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0', 'i', [$userId]);
+    return (int) ($row['n'] ?? 0);
+}
+
+function notifications_recent(int $userId, int $limit = 6): array
+{
+    $limit = max(1, min(50, $limit));
+    return db_all("SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT $limit", 'i', [$userId]);
+}
+
+/** Where a user's notifications page lives (it uses that role's layout). */
+function notifications_page_url(array $user): string
+{
+    return match ($user['role'] ?? '') {
+        'owner' => 'owner/notifications.php',
+        'admin' => 'admin/notifications.php',
+        default => 'renter/notifications.php',
+    };
+}
+
+function time_ago(string $datetime): string
+{
+    $seconds = max(0, time() - (int) strtotime($datetime));
+    return match (true) {
+        $seconds < 60 => 'just now',
+        $seconds < 3600 => intdiv($seconds, 60) . ' min ago',
+        $seconds < 86400 => intdiv($seconds, 3600) . ' h ago',
+        $seconds < 7 * 86400 => intdiv($seconds, 86400) . ' d ago',
+        default => date('j M Y', (int) strtotime($datetime)),
+    };
+}
+
+/* ------------------------------------------------- vehicle details */
+
+function car_feature_options(): array
+{
+    return [
+        'air_conditioning' => 'Air conditioning',
+        'bluetooth' => 'Bluetooth / phone connection',
+        'usb_charging' => 'USB charging',
+        'gps' => 'GPS navigation',
+        'reverse_camera' => 'Reverse camera',
+        'parking_sensors' => 'Parking sensors',
+        'cruise_control' => 'Cruise control',
+        'keyless_entry' => 'Keyless entry',
+        'leather_seats' => 'Leather seats',
+        'sunroof' => 'Sunroof',
+        'four_wheel_drive' => '4x4 / all-wheel drive',
+        'roof_rack' => 'Roof rack',
+        'child_seat' => 'Child seat available',
+        'spare_tyre' => 'Spare tyre & tools',
+        'first_aid_kit' => 'First-aid kit & fire extinguisher',
+    ];
+}
+
+/** Labels of a car's stored feature keys. */
+function car_feature_labels(string $stored): array
+{
+    $options = car_feature_options();
+    $labels = [];
+    foreach (array_filter(explode(',', $stored)) as $key) {
+        if (isset($options[$key])) {
+            $labels[] = $options[$key];
+        }
+    }
+    return $labels;
+}
+
+function insurance_label(?string $insurance): string
+{
+    return match ($insurance) {
+        'comprehensive' => 'Comprehensive insurance',
+        'third_party' => 'Third-party insurance',
+        default => 'Not specified',
+    };
+}
+
+/** Rwanda's 30 districts, used for owner KYC addresses. */
+function rwanda_districts(): array
+{
+    return ['Bugesera', 'Burera', 'Gakenke', 'Gasabo', 'Gatsibo', 'Gicumbi', 'Gisagara', 'Huye', 'Kamonyi', 'Karongi',
+            'Kayonza', 'Kicukiro', 'Kirehe', 'Muhanga', 'Musanze', 'Ngoma', 'Ngororero', 'Nyabihu', 'Nyagatare', 'Nyamagabe',
+            'Nyamasheke', 'Nyanza', 'Nyarugenge', 'Nyaruguru', 'Rubavu', 'Ruhango', 'Rulindo', 'Rusizi', 'Rutsiro', 'Rwamagana'];
+}

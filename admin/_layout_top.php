@@ -17,7 +17,6 @@ $navigation = [
     'categories' => ['Categories', 'adjustments-horizontal', 'categories.php', 0],
     'messages' => ['Messages', 'envelope', 'messages.php', $counts['messages']],
 ];
-$attention = $counts['owners'] + $counts['cars'] + $counts['issues'] + $counts['messages'];
 ?>
 <div class="owner-layout">
     <aside class="owner-sidebar">
@@ -29,7 +28,6 @@ $attention = $counts['owners'] + $counts['cars'] + $counts['issues'] + $counts['
             <?php foreach ($navigation as $key => [$label, $iconName, $path, $badge]): ?>
                 <a class="<?= $adminActivePage === $key ? 'active' : '' ?>" href="<?= e(url('admin/' . $path)) ?>" <?= $adminActivePage === $key ? 'aria-current="page"' : '' ?>>
                     <?= icon($iconName) ?><span><?= e($label) ?></span>
-                    <?php if ($badge > 0): ?><em><?= (int) $badge ?></em><?php endif; ?>
                 </a>
             <?php endforeach; ?>
         </nav>
@@ -47,10 +45,7 @@ $attention = $counts['owners'] + $counts['cars'] + $counts['issues'] + $counts['
                 <button type="submit" aria-label="Search users"><?= icon('magnifying-glass') ?></button>
             </form>
             <div class="owner-top-actions">
-                <a class="owner-icon-button" href="<?= e(url('admin/dashboard.php')) ?>" aria-label="Items needing attention (<?= $attention ?>)">
-                    <?= icon('bell') ?>
-                    <?php if ($attention > 0): ?><span class="owner-notification-count"><?= $attention ?></span><?php endif; ?>
-                </a>
+                <?php $__notifUser = $user; require __DIR__ . '/../include/notification_bell.php'; ?>
                 <div class="owner-menu">
                     <button class="owner-profile-button" type="button" aria-haspopup="true" aria-expanded="false"
                             aria-controls="adminProfileMenu" data-owner-menu-toggle>
@@ -60,6 +55,7 @@ $attention = $counts['owners'] + $counts['cars'] + $counts['issues'] + $counts['
                     </button>
                     <div class="owner-popover owner-profile-menu" id="adminProfileMenu" hidden>
                         <a href="<?= e(url('admin/dashboard.php')) ?>">Admin dashboard</a>
+                        <a href="<?= e(url('admin/notifications.php')) ?>">Notifications</a>
                         <a href="<?= e(url('index.php')) ?>">View website</a>
                         <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                     </div>

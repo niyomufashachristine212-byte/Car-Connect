@@ -69,6 +69,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($updated !== 1) {
             throw new RuntimeException('The booking status changed. Please check your bookings.');
         }
+        $parties = booking_parties($bookingId);
+        notify((int) $parties['owner_id'], 'payment', 'Payment received',
+            $parties['renter_name'] . ' paid ' . money($lockedBooking['total_price']) . ' for your ' . $parties['car'] . '. Hand it over on ' . date('j M Y', strtotime($parties['start_date'])) . '.',
+            'owner/booking.php?id=' . $bookingId);
+        notify((int) $user['id'], 'payment', 'Payment confirmed',
+            'Your ' . $parties['car'] . ' is reserved for ' . date('j M', strtotime($parties['start_date'])) . ' – ' . date('j M Y', strtotime($parties['end_date'])) . '. Reference ' . $reference . '.',
+            'renter/booking.php?id=' . $bookingId);
 
         mysqli_commit($conn);
     } catch (RuntimeException $ex) {

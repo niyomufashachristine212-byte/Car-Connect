@@ -154,4 +154,27 @@
     en.addEventListener('change', calc);
     calc();
   }
+  // ---- Registration: show the KYC step only for car owners -----------------
+  var kyc = document.getElementById('kycFields');
+  if (kyc) {
+    var roleInputs = document.querySelectorAll('#registerForm input[name="role"]');
+    var idType = document.getElementById('kycIdType');
+    var back = document.getElementById('kycBack');
+    var syncKyc = function () {
+      var checked = document.querySelector('#registerForm input[name="role"]:checked');
+      var isOwner = checked && checked.value === 'owner';
+      kyc.hidden = !isOwner;
+      kyc.disabled = !isOwner; // a disabled fieldset is neither validated nor submitted
+    };
+    var syncBack = function () {
+      if (!back) return;
+      var isPassport = idType && idType.value === 'passport';
+      back.hidden = isPassport;
+      back.querySelector('input').required = !isPassport;
+    };
+    roleInputs.forEach(function (r) { r.addEventListener('change', syncKyc); });
+    if (idType) idType.addEventListener('change', syncBack);
+    syncKyc();
+    syncBack();
+  }
 })();

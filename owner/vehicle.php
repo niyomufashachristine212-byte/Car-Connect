@@ -101,7 +101,18 @@ require __DIR__ . '/_layout_top.php';
             <div><small>Seats</small><b><?= (int) $vehicle['seats'] ?></b></div>
             <div><small>Submitted</small><b><?= e(date('j M Y', strtotime($vehicle['created_at']))) ?></b></div>
             <div><small>Total bookings</small><b><?= (int) ($bookingCount['total'] ?? 0) ?></b></div>
+            <div><small>Colour</small><b><?= e($vehicle['exterior_color'] ?: '—') ?></b></div>
+            <div><small>Engine / doors</small><b><?= e(($vehicle['engine'] ?: '—') . ' · ' . ($vehicle['doors'] ?? '—') . ' doors') ?></b></div>
+            <div><small>Mileage</small><b><?= $vehicle['mileage_km'] !== null ? e(number_format((int) $vehicle['mileage_km'])) . ' km' : '—' ?></b></div>
+            <div><small>Insurance</small><b><?= e(insurance_label($vehicle['insurance'])) ?></b></div>
+            <div><small>Minimum rental</small><b><?= (int) $vehicle['min_days'] ?> day<?= (int) $vehicle['min_days'] === 1 ? '' : 's' ?></b></div>
+            <div><small>Pick-up address</small><b><?= e($vehicle['pickup_address'] ?: 'Not set') ?></b></div>
         </div>
+        <?php if ($featureLabels = car_feature_labels((string) $vehicle['features'])): ?>
+            <div class="owner-detail-description"><h3>Features</h3><ul class="feature-list"><?php foreach ($featureLabels as $label): ?><li><?= icon('check-circle') ?> <?= e($label) ?></li><?php endforeach; ?></ul></div>
+        <?php else: ?>
+            <div class="owner-detail-description"><p>No features listed yet. <a class="owner-table-link" href="<?= e(url('owner/vehicle_edit.php?id=' . $vehicleId)) ?>">Add them</a> so renters know what the car offers.</p></div>
+        <?php endif; ?>
         <div class="owner-detail-description">
             <h3>Description</h3>
             <p><?= nl2br(e($vehicle['description'] ?: 'No description was added.')) ?></p>

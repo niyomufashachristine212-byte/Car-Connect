@@ -30,11 +30,11 @@ Car-rental marketplace for Rwanda: **renters** book cars, **owners** list them, 
 | Path | Purpose |
 |---|---|
 | `index.php` | Home page entry (hero, categories, top-rated cars) |
-| `pages/` | Public pages: cars, car_details, login, register, logout, book, pay, plus terms, privacy, returns (cancellation, refund & return policy), faq and contact |
-| `renter/` | Renter area: bookings list, booking detail (pay, cancel, confirm car received, return car, review) |
-| `owner/` | Owner portal: dashboard, add/edit/delete vehicles, availability, booking requests and detail (approve, decline, hand over, confirm return, cancel), earnings, profile |
-| `admin/` | Admin portal: dashboard, owner approvals (with ID check), vehicle approval/hide/feature, bookings (cancel with refund, close rental, resolve reported problems), payments and payouts, users (suspend/reactivate), categories, contact messages |
-| `include/` | config, db connection, `functions.php` (helpers, auth, CSRF, car queries), header/footer |
+| `pages/` | Public pages: cars, car_details, login, register (owners complete KYC here), logout, book, pay, notification_action, plus terms, privacy, returns (cancellation, refund & return policy), faq and contact |
+| `renter/` | Renter area: bookings list, booking detail (pay, cancel, confirm car received, return car, review), notifications |
+| `owner/` | Owner portal: dashboard, add/edit/delete vehicles, availability, booking requests and detail (approve, decline, hand over, confirm return, cancel), earnings, profile with KYC details, notifications |
+| `admin/` | Admin portal: dashboard, owner approvals with a KYC review page (`admin/owner.php`: ID, date of birth, address, ID front/back and selfie; approve, or reject with a reason), vehicle approval/hide/feature, bookings (cancel with refund, close rental, resolve reported problems), payments and payouts, users (suspend/reactivate), categories, contact messages |
+| `include/` | config, db connection, `functions.php` (helpers, auth, CSRF, car queries, `notify()`), header/footer, `notification_bell.php` (navbar bell + popover), `notifications_list.php` |
 | `assets/` | CSS and JS |
 | `database/` | `schema.sql`, `install.php` (schema + demo data) |
 
@@ -44,6 +44,7 @@ Car-rental marketplace for Rwanda: **renters** book cars, **owners** list them, 
 - [x] Phase 2 — admin: approve owners and cars, manage users, bookings, refunds, categories and support messages
 - [x] Phase 3 — owner portal: add/view vehicles, booking requests and decisions, earnings summary
 - [x] Phase 4 — rental lifecycle (pick-up, return, return confirmation), cancellations with refunds, reviews, policy pages, contact form
+- [x] Phase 5 — stored notifications with a navbar bell for every role, full vehicle details (specs, features, insurance, pick-up address, minimum rental), owner KYC at registration
 - [ ] Real payment provider (checkout is still a demo: payments and refunds are recorded, no money moves)
 
 ## Booking lifecycle
@@ -52,8 +53,16 @@ Car-rental marketplace for Rwanda: **renters** book cars, **owners** list them, 
 
 Cancellations (`cancelled`): free before payment; after payment the renter gets 100% back up to `FREE_CANCEL_HOURS` (48 h) before pick-up and `LATE_CANCEL_REFUND` (50%) after that, until the car is received. Owner and admin cancellations refund in full (admins can set a different amount). The commission is recalculated on the amount kept. Rules are in `include/config.php` and explained to users on `pages/returns.php`.
 
-Owner notifications are live summaries of new requests and returned cars, not a stored notification history.
+## Notifications
+
+Every event in the lifecycle calls `notify()` (or `notify_admins()`) and stores a row in `notifications`: new request, approval, decline, payment, refund, pick-up, return, review, cancellations, car and owner review decisions, KYC submissions and contact messages. Each signed-in user sees a bell in the top navigation bar (not the sidebar) with the unread count and the latest six items; the full list is at `renter/`, `owner/` or `admin/notifications.php` with an Unread filter, mark read/unread, delete, mark all as read and clear read.
+
+## Owner KYC
+
+Choosing *"I own a car"* at sign-up asks for ID type, 16-digit national ID (or passport number), date of birth (18+), district, home address, photos of the ID front, back (not needed for passports) and a selfie holding the ID. Photos are stored outside the web root and served only to the owner and admins. Admins can approve only a complete KYC and must give a reason to reject; the owner sees the reason, fixes it in *My profile*, and the account goes back to *pending* for review.
+
+Vehicles need full details: brand, model, year, plate, category, colour, transmission, fuel, engine, seats, doors, mileage, at least one feature, insurance cover, daily price, minimum rental days, city, pick-up address, a description of at least 30 characters and 1–5 photos.
 
 ## Upgrading an existing database
 
-Run `php database/install.php` again: it adds the new booking columns, the `return_requested` status and the `contact_messages` table without touching existing data.
+Run `php database/install.php` again: it adds the new booking columns, the `return_requested` status, the `contact_messages` and `notifications` tables, the new vehicle detail columns and the KYC columns without touching existing data. Owners approved before KYC existed keep their status; owners still pending must upload their documents from *My profile* before they can be approved.

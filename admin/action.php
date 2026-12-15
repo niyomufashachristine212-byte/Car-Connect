@@ -27,16 +27,31 @@ try {
         /* ---------------------------------------------------- owners */
         case 'owner_approve':
         case 'owner_reject':
-            $owner = db_one("SELECT u.id, u.full_name FROM users u JOIN owner_profiles p ON p.user_id = u.id WHERE u.id = ? AND u.role = 'owner' FOR UPDATE", 'i', [$id]);
+            $owner = db_one(
+                "SELECT u.id, u.full_name, p.id_type, p.national_id, p.id_document, p.selfie_document, p.date_of_birth
+                   FROM users u JOIN owner_profiles p ON p.user_id = u.id WHERE u.id = ? AND u.role = 'owner' FOR UPDATE",
+                'i',
+                [$id]
+            );
             if ($owner === null) {
                 throw new RuntimeException('Owner not found.');
             }
             $approve = $action === 'owner_approve';
+            $note = $text('note');
+            if ($approve && (empty($owner['id_type']) || $owner['national_id'] === '' || empty($owner['id_document']) || empty($owner['selfie_document']) || empty($owner['date_of_birth']))) {
+                throw new RuntimeException('KYC is incomplete: the owner must provide an ID number, date of birth, ID photo and selfie before approval.');
+            }
+            if (!$approve && mb_strlen($note) < 5) {
+                throw new RuntimeException('Give the owner a reason for the rejection (at least 5 characters) so they can fix it.');
+            }
             db_exec(
-                'UPDATE owner_profiles SET approval_status = ?, reviewed_by = ?, reviewed_at = NOW() WHERE user_id = ?',
-                'sii',
-                [$approve ? 'approved' : 'rejected', $adminId, $id]
+                'UPDATE owner_profiles SET approval_status = ?, reviewed_by = ?, reviewed_at = NOW(), review_note = ? WHERE user_id = ?',
+                'sisi',
+                [$approve ? 'approved' : 'rejected', $adminId, $approve ? '' : $note, $id]
             );
+            notify($id, 'account', $approve ? 'Your owner account is verified' : 'Your verification was not approved',
+                $approve ? 'Your identity check passed. Your cars can now be published and you can accept bookings.' : 'Reason: ' . $note . ' Update your details in My profile to submit again.',
+                $approve ? 'owner/dashboard.php' : 'owner/profile.php');
             if ($approve) {
                 db_exec("UPDATE users SET status = 'active' WHERE id = ? AND status = 'pending'", 'i', [$id]);
             } else {
@@ -51,7 +66,7 @@ try {
         case 'car_reject':
         case 'car_hide':
             $car = db_one(
-                "SELECT c.id, c.brand, c.model, p.approval_status
+                "SELECT c.id, c.owner_id, c.brand, c.model, p.approval_status
                    FROM cars c LEFT JOIN owner_profiles p ON p.user_id = c.owner_id
                   WHERE c.id = ? FOR UPDATE",
                 'i',
@@ -69,6 +84,16 @@ try {
             $newStatus = ['car_approve' => 'approved', 'car_reject' => 'rejected', 'car_hide' => 'hidden'][$action];
             db_exec('UPDATE cars SET status = ?, is_featured = IF(? = \'approved\', is_featured, 0) WHERE id = ?', 'ssi', [$newStatus, $newStatus, $id]);
             $message = $car['brand'] . ' ' . $car['model'] . ' is now ' . $newStatus . '.';
+            $carNote = $text('note');
+            notify((int) $car['owner_id'], 'car', match ($newStatus) {
+                'approved' => 'Listing approved: ' . $car['brand'] . ' ' . $car['model'],
+                'rejected' => 'Listing not approved: ' . $car['brand'] . ' ' . $car['model'],
+                default => 'Listing hidden: ' . $car['brand'] . ' ' . $car['model'],
+            }, match ($newStatus) {
+                'approved' => 'Your car is now visible to renters and can be booked.',
+                'rejected' => ($carNote !== '' ? 'Reason: ' . $carNote . ' ' : '') . 'Edit the listing and save to send it for review again.',
+                default => ($carNote !== '' ? 'Reason: ' . $carNote . ' ' : '') . 'Contact support to find out how to restore it.',
+            }, 'owner/vehicle.php?id=' . $id);
             break;
 
         case 'car_feature':
@@ -124,6 +149,10 @@ try {
                 throw new RuntimeException('Enter a reason for the cancellation (at least 5 characters).');
             }
             booking_cancel($booking, 'admin', $reason, $refund);
+            $p = booking_parties($id);
+            notify((int) $p['renter_id'], 'cancel', 'Booking cancelled by Car Connect',
+                $p['car'] . ': ' . $reason . ($refund > 0 ? ' Refund: ' . money($refund) . '.' : ''), 'renter/booking.php?id=' . $id);
+            notify((int) $p['owner_id'], 'cancel', 'Booking cancelled by Car Connect', '#' . $id . ' ' . $p['car'] . ': ' . $reason, 'owner/booking.php?id=' . $id);
             $message = 'Booking #' . $id . ' cancelled' . ($refund > 0 ? ' with a ' . money($refund) . ' refund.' : '.');
             break;
 
@@ -140,6 +169,9 @@ try {
                 ['Closed by Car Connect support. ' . $text('note', 400), $id]
             );
             $message = 'Booking #' . $id . ' marked as completed.';
+            $p = booking_parties($id);
+            notify((int) $p['renter_id'], 'return', 'Rental closed by Car Connect', $p['car'] . ' has been marked as returned. You can now leave a review.', 'renter/booking.php?id=' . $id);
+            notify((int) $p['owner_id'], 'return', 'Rental closed by Car Connect', '#' . $id . ' ' . $p['car'] . ' has been marked as returned.', 'owner/booking.php?id=' . $id);
             break;
 
         case 'issue_resolve':
@@ -148,6 +180,8 @@ try {
                 throw new RuntimeException('This issue has already been resolved.');
             }
             $message = 'Issue on booking #' . $id . ' marked as resolved.';
+            $p = booking_parties($id);
+            notify((int) $p['renter_id'], 'issue', 'Your reported problem was resolved', 'Our team closed the problem you reported on ' . $p['car'] . '.', 'renter/booking.php?id=' . $id);
             break;
 
         /* -------------------------------------------------- messages */

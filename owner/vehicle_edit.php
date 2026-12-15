@@ -76,12 +76,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             db_exec(
                 'UPDATE cars SET category_id = ?, brand = ?, model = ?, year = ?, plate_no = ?, transmission = ?, fuel = ?,
-                        seats = ?, price_per_day = ?, location = ?, description = ?, status = ?
+                        seats = ?, price_per_day = ?, location = ?, description = ?, exterior_color = ?, mileage_km = ?,
+                        doors = ?, engine = ?, features = ?, insurance = ?, pickup_address = ?, min_days = ?, status = ?
                   WHERE id = ? AND owner_id = ?',
-                'ississsiisssii',
+                'ississsiisssiissssisii',
                 [$clean['category_id'], $clean['brand'], $clean['model'], $clean['year'], $clean['plate_no'], $clean['transmission'],
-                 $clean['fuel'], $clean['seats'], $clean['price_per_day'], $clean['location'], $clean['description'], $newStatus,
-                 $carId, $ownerId]
+                 $clean['fuel'], $clean['seats'], $clean['price_per_day'], $clean['location'], $clean['description'],
+                 $clean['exterior_color'], $clean['mileage_km'], $clean['doors'], $clean['engine'], $clean['features'],
+                 $clean['insurance'], $clean['pickup_address'], $clean['min_days'], $newStatus, $carId, $ownerId]
             );
             foreach ($existingImages as $image) {
                 if (in_array((int) $image['id'], $removeIds, true)) {
@@ -95,6 +97,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Make sure exactly one photo is the main one.
             if (!db_one('SELECT id FROM car_images WHERE car_id = ? AND is_primary = 1', 'i', [$carId])) {
                 db_exec('UPDATE car_images SET is_primary = 1 WHERE car_id = ? ORDER BY id LIMIT 1', 'i', [$carId]);
+            }
+            if ($newStatus === 'pending' && $car['status'] !== 'pending') {
+                notify_admins('car', 'Edited vehicle to review', $clean['brand'] . ' ' . $clean['model'] . ' (' . $clean['plate_no'] . ') was changed by ' . $ownerContext['user']['full_name'] . '.', 'admin/car.php?id=' . $carId);
             }
             mysqli_commit($conn);
         } catch (Throwable $ex) {

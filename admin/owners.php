@@ -8,7 +8,7 @@ $statuses = ['pending', 'approved', 'rejected'];
 $status = in_array($_GET['status'] ?? '', $statuses, true) ? (string) $_GET['status'] : '';
 $owners = db_all(
     "SELECT u.id, u.full_name, u.email, u.phone, u.status AS account_status, u.created_at,
-            p.approval_status, p.id_type, p.national_id, p.id_document, p.reviewed_at,
+            p.approval_status, p.id_type, p.national_id, p.id_document, p.selfie_document, p.date_of_birth, p.review_note, p.reviewed_at,
             (SELECT COUNT(*) FROM cars c WHERE c.owner_id = u.id) AS car_count
        FROM users u JOIN owner_profiles p ON p.user_id = u.id
       WHERE u.role = 'owner' AND (? = '' OR p.approval_status = ?)
@@ -45,11 +45,11 @@ require __DIR__ . '/_layout_top.php';
     <?php if ($owners): ?>
         <div class="owner-table-scroll">
             <table class="owner-table">
-                <thead><tr><th>Owner</th><th>Phone</th><th>Identification</th><th>Cars</th><th>Profile</th><th>Account</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Owner</th><th>Phone</th><th>Identity (KYC)</th><th>Cars</th><th>Profile</th><th>Account</th><th>Actions</th></tr></thead>
                 <tbody>
                 <?php foreach ($owners as $o): ?>
                     <tr>
-                        <td><b><?= e($o['full_name']) ?></b><small><?= e($o['email']) ?></small></td>
+                        <td><a class="owner-table-link" href="<?= e(url('admin/owner.php?id=' . (int) $o['id'])) ?>"><b><?= e($o['full_name']) ?></b></a><small><?= e($o['email']) ?></small></td>
                         <td><?= e($o['phone']) ?></td>
                         <td>
                             <?php if ($o['id_type']): ?>
@@ -57,19 +57,16 @@ require __DIR__ . '/_layout_top.php';
                             <?php else: ?>
                                 <span class="owner-table-note">Not provided</span>
                             <?php endif; ?>
-                            <?php if ($o['id_document']): ?>
-                                <a class="owner-table-link" href="<?= e(url('admin/owner_document.php?id=' . (int) $o['id'])) ?>" target="_blank" rel="noopener">View ID image</a>
-                            <?php endif; ?>
+                            <?php $kycComplete = $o['id_type'] && $o['national_id'] !== '' && $o['id_document'] && $o['selfie_document'] && $o['date_of_birth']; ?>
+                            <small class="kyc-flag <?= $kycComplete ? 'kyc-flag-ok' : 'kyc-flag-missing' ?>"><?= $kycComplete ? 'KYC complete' : 'KYC incomplete' ?></small>
                         </td>
                         <td><a class="owner-table-link" href="<?= e(url('admin/cars.php?owner=' . (int) $o['id'])) ?>"><?= (int) $o['car_count'] ?></a></td>
-                        <td><span class="owner-listing-status owner-listing-<?= e($o['approval_status']) ?>"><?= e($o['approval_status']) ?></span></td>
+                        <td><span class="owner-listing-status owner-listing-<?= e($o['approval_status']) ?>"><?= e($o['approval_status']) ?></span><?php if ($o['approval_status'] === 'rejected' && $o['review_note'] !== ''): ?><small><?= e($o['review_note']) ?></small><?php endif; ?></td>
                         <td><span class="owner-listing-status owner-account-<?= e($o['account_status']) ?>"><?= e($o['account_status']) ?></span></td>
                         <td><div class="owner-request-actions">
-                            <?php if ($o['approval_status'] !== 'approved'): ?>
+                            <a class="btn btn-ghost btn-sm" href="<?= e(url('admin/owner.php?id=' . (int) $o['id'])) ?>">Review KYC</a>
+                            <?php if ($o['approval_status'] !== 'approved' && $kycComplete): ?>
                                 <?= admin_button('owner_approve', (int) $o['id'], $here, 'Approve', 'btn-accent') ?>
-                            <?php endif; ?>
-                            <?php if ($o['approval_status'] !== 'rejected'): ?>
-                                <?= admin_button('owner_reject', (int) $o['id'], $here, 'Reject', 'btn-ghost', 'Reject this owner? Their listings will be hidden.') ?>
                             <?php endif; ?>
                         </div></td>
                     </tr>

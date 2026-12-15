@@ -16,24 +16,12 @@ function owner_context(): array
         'i',
         [$ownerId]
     );
-    $notifications = db_all(
-        "SELECT b.id, b.start_date, b.status, c.brand, c.model, u.full_name AS renter_name
-           FROM bookings b
-           JOIN cars c ON c.id = b.car_id
-           JOIN users u ON u.id = b.renter_id
-          WHERE c.owner_id = ? AND b.status IN ('pending','return_requested')
-          ORDER BY b.created_at DESC LIMIT 5",
-        'i',
-        [$ownerId]
-    );
-
     return [
         'user' => $user,
         'owner_id' => $ownerId,
         'profile_status' => $profileStatus,
         'can_manage_bookings' => $user['status'] === 'active' && $profileStatus === 'approved',
         'pending_count' => (int) ($pendingCount['total'] ?? 0),
-        'notifications' => $notifications,
     ];
 }
 
@@ -175,6 +163,8 @@ function owner_vehicle_defaults(): array
         'category_id' => '', 'brand' => '', 'model' => '', 'year' => '', 'plate_no' => '',
         'transmission' => 'Automatic', 'fuel' => 'Petrol', 'seats' => '5', 'price_per_day' => '',
         'location' => '', 'description' => '',
+        'exterior_color' => '', 'mileage_km' => '', 'doors' => '4', 'engine' => '', 'features' => '',
+        'insurance' => '', 'pickup_address' => '', 'min_days' => '1',
     ];
 }
 
@@ -182,10 +172,13 @@ function owner_vehicle_defaults(): array
 function owner_vehicle_from_post(array $old): array
 {
     foreach ($old as $key => $_value) {
-        if (isset($_POST[$key]) && is_scalar($_POST[$key])) {
+        if ($key !== 'features' && isset($_POST[$key]) && is_scalar($_POST[$key])) {
             $old[$key] = trim((string) $_POST[$key]);
         }
     }
+    // Ticked feature boxes, kept only if they are known options.
+    $ticked = is_array($_POST['features'] ?? null) ? array_map('strval', $_POST['features']) : [];
+    $old['features'] = implode(',', array_values(array_intersect(array_keys(car_feature_options()), $ticked)));
     return $old;
 }
 
@@ -233,8 +226,35 @@ function owner_validate_vehicle(array $old, array $categories, int $exceptCarId 
     if ($old['location'] === '' || mb_strlen($old['location']) > 80) {
         $errors[] = 'Enter the vehicle location (up to 80 characters).';
     }
-    if (mb_strlen($old['description']) > 3000) {
-        $errors[] = 'Keep the description under 3,000 characters.';
+    if (mb_strlen($old['description']) < 30 || mb_strlen($old['description']) > 3000) {
+        $errors[] = 'Describe the vehicle and its condition (30 to 3,000 characters).';
+    }
+    if ($old['exterior_color'] === '' || mb_strlen($old['exterior_color']) > 30) {
+        $errors[] = 'Enter the exterior colour (up to 30 characters).';
+    }
+    $mileage = filter_var($old['mileage_km'], FILTER_VALIDATE_INT);
+    if ($mileage === false || $mileage < 0 || $mileage > 2000000) {
+        $errors[] = 'Enter the mileage in kilometres.';
+    }
+    $doors = filter_var($old['doors'], FILTER_VALIDATE_INT);
+    if ($doors === false || $doors < 2 || $doors > 6) {
+        $errors[] = 'Enter the number of doors (2 to 6).';
+    }
+    if (!preg_match('/^[0-9A-Za-z .\-]{2,30}$/', $old['engine'])) {
+        $errors[] = 'Enter the engine size, e.g. 2.0L or 1500cc.';
+    }
+    if (!in_array($old['insurance'], ['comprehensive', 'third_party'], true)) {
+        $errors[] = 'Choose the insurance cover of the vehicle.';
+    }
+    if (mb_strlen($old['pickup_address']) < 5 || mb_strlen($old['pickup_address']) > 190) {
+        $errors[] = 'Enter the pick-up address (5 to 190 characters).';
+    }
+    $minDays = filter_var($old['min_days'], FILTER_VALIDATE_INT);
+    if ($minDays === false || $minDays < 1 || $minDays > 30) {
+        $errors[] = 'Minimum rental must be between 1 and 30 days.';
+    }
+    if ($old['features'] === '') {
+        $errors[] = 'Tick at least one feature or equipment item the vehicle has.';
     }
 
     return [$errors, [
@@ -249,5 +269,185 @@ function owner_validate_vehicle(array $old, array $categories, int $exceptCarId 
         'price_per_day' => (int) $pricePerDay,
         'location' => $old['location'],
         'description' => $old['description'],
+        'exterior_color' => $old['exterior_color'],
+        'mileage_km' => (int) $mileage,
+        'doors' => (int) $doors,
+        'engine' => $old['engine'],
+        'features' => $old['features'],
+        'insurance' => $old['insurance'],
+        'pickup_address' => $old['pickup_address'],
+        'min_days' => (int) $minDays,
     ]];
+}
+
+function owner_profile_store_image(array $file, string $directory, bool $private): ?array
+{
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('An image could not be uploaded. Please choose it again.');
+    }
+
+    $temporaryPath = (string) ($file['tmp_name'] ?? '');
+    $fileSize = (int) ($file['size'] ?? 0);
+    if ($temporaryPath === '' || !is_uploaded_file($temporaryPath) || $fileSize < 1 || $fileSize > 5 * 1024 * 1024) {
+        throw new RuntimeException('Images must be smaller than 5 MB.');
+    }
+
+    $imageInfo = getimagesize($temporaryPath);
+    if ($imageInfo === false || $imageInfo[0] > 10000 || $imageInfo[1] > 10000) {
+        throw new RuntimeException('Upload a valid image file.');
+    }
+
+    $fileInfo = finfo_open(FILEINFO_MIME_TYPE);
+    if ($fileInfo === false) {
+        throw new RuntimeException('Image validation is unavailable. Please contact support.');
+    }
+    $mimeType = finfo_file($fileInfo, $temporaryPath);
+    finfo_close($fileInfo);
+
+    $mimeExtensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!is_string($mimeType) || !isset($mimeExtensions[$mimeType])) {
+        throw new RuntimeException('Images must be JPG, PNG, or WebP files.');
+    }
+
+    if (!is_dir($directory) && !mkdir($directory, $private ? 0700 : 0755, true) && !is_dir($directory)) {
+        throw new RuntimeException('The image upload directory is unavailable. Please contact support.');
+    }
+
+    $fileName = bin2hex(random_bytes(16)) . '.' . $mimeExtensions[$mimeType];
+    $destination = $directory . DIRECTORY_SEPARATOR . $fileName;
+    if (!move_uploaded_file($temporaryPath, $destination)) {
+        throw new RuntimeException('An image could not be saved. Please try again.');
+    }
+
+    return [
+        'stored' => $private ? $fileName : 'uploads/profiles/' . $fileName,
+        'absolute' => $destination,
+    ];
+}
+
+function owner_profile_remove_file(?string $path, string $directory, bool $private): void
+{
+    if ($path === null || $path === '') {
+        return;
+    }
+    $fileName = $private ? $path : basename($path);
+    if (!preg_match('/\A[a-f0-9]{32}\.(jpg|png|webp)\z/', $fileName)) {
+        return;
+    }
+    if (!$private && $path !== 'uploads/profiles/' . $fileName) {
+        return;
+    }
+    $absolute = $directory . DIRECTORY_SEPARATOR . $fileName;
+    if (is_file($absolute) && !unlink($absolute)) {
+        error_log('Unable to remove a replaced owner profile image.');
+    }
+}
+
+/* ------------------------------------------------------------- KYC */
+
+function owner_kyc_defaults(): array
+{
+    return ['id_type' => '', 'national_id' => '', 'date_of_birth' => '', 'district' => '', 'address' => ''];
+}
+
+/** Read KYC text fields from the POST body into $kyc. */
+function owner_kyc_from_post(array $kyc): array
+{
+    foreach ($kyc as $key => $_value) {
+        if (isset($_POST[$key]) && is_scalar($_POST[$key])) {
+            $kyc[$key] = trim((string) $_POST[$key]);
+        }
+    }
+    if ($kyc['id_type'] === 'national_id') {
+        $kyc['national_id'] = preg_replace('/\s+/', '', $kyc['national_id']);
+    } else {
+        $kyc['national_id'] = mb_strtoupper($kyc['national_id']);
+    }
+    return $kyc;
+}
+
+function owner_validate_kyc(array $kyc): array
+{
+    $errors = [];
+    if (!in_array($kyc['id_type'], ['national_id', 'passport'], true)) {
+        $errors[] = 'Choose your identification type (national ID or passport).';
+    } elseif ($kyc['id_type'] === 'national_id' && !preg_match('/^\d{16}$/', $kyc['national_id'])) {
+        $errors[] = 'A Rwandan national ID number has 16 digits.';
+    } elseif ($kyc['id_type'] === 'passport' && !preg_match('/^[A-Z0-9]{6,20}$/', $kyc['national_id'])) {
+        $errors[] = 'Enter a valid passport number (6 to 20 letters or digits).';
+    }
+    if (!valid_date($kyc['date_of_birth'])) {
+        $errors[] = 'Enter your date of birth.';
+    } else {
+        $age = (new DateTimeImmutable($kyc['date_of_birth']))->diff(new DateTimeImmutable('today'))->y;
+        if ($age < 18 || $age > 100) {
+            $errors[] = 'Car owners must be at least 18 years old.';
+        }
+    }
+    if (!in_array($kyc['district'], rwanda_districts(), true)) {
+        $errors[] = 'Choose your district.';
+    }
+    if (mb_strlen($kyc['address']) < 5 || mb_strlen($kyc['address']) > 190) {
+        $errors[] = 'Enter your home address: sector, cell and street (5 to 190 characters).';
+    }
+    return $errors;
+}
+
+/** Which KYC images a submission needs: [field => label]. */
+function owner_kyc_image_fields(string $idType): array
+{
+    $fields = ['id_front' => $idType === 'passport' ? 'passport photo page' : 'front of your ID'];
+    if ($idType !== 'passport') {
+        $fields['id_back'] = 'back of your ID';
+    }
+    $fields['selfie'] = 'selfie holding your ID';
+    return $fields;
+}
+
+/** Database column for each KYC image field. */
+function owner_kyc_column(string $field): string
+{
+    return ['id_front' => 'id_document', 'id_back' => 'id_document_back', 'selfie' => 'selfie_document'][$field];
+}
+
+/** Remove private KYC files written during a request that then failed. */
+function owner_kyc_discard(array $uploads): void
+{
+    foreach ($uploads as $upload) {
+        if ($upload !== null && is_file($upload['absolute'])) {
+            unlink($upload['absolute']);
+        }
+    }
+}
+
+/** Stream one private KYC image (doc = id_front|id_back|selfie) for an owner, or 404. */
+function owner_kyc_send_document(int $ownerId, string $doc): never
+{
+    if (!in_array($doc, ['id_front', 'id_back', 'selfie'], true)) {
+        $doc = 'id_front';
+    }
+    $column = owner_kyc_column($doc);
+    $profile = db_one("SELECT {$column} AS file FROM owner_profiles WHERE user_id = ?", 'i', [$ownerId]);
+    $fileName = (string) ($profile['file'] ?? '');
+    $path = owner_private_document_directory() . DIRECTORY_SEPARATOR . $fileName;
+    if (!preg_match('/\A[a-f0-9]{32}\.(jpg|png|webp)\z/', $fileName) || !is_file($path)) {
+        http_response_code(404);
+        exit('Document not found.');
+    }
+    $mimeType = (string) mime_content_type($path);
+    if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $mimeType);
+    header('Content-Length: ' . (string) filesize($path));
+    header('Content-Disposition: inline; filename="kyc-' . $doc . '"');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    exit;
 }

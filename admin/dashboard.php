@@ -16,7 +16,7 @@ $stats = db_one(
 ) ?? [];
 
 $pendingOwners = db_all(
-    "SELECT u.id, u.full_name, u.email, u.created_at, p.id_document
+    "SELECT u.id, u.full_name, u.email, u.created_at, p.id_document, p.selfie_document
        FROM users u JOIN owner_profiles p ON p.user_id = u.id
       WHERE p.approval_status = 'pending' ORDER BY u.created_at LIMIT 5"
 );
@@ -70,10 +70,9 @@ require __DIR__ . '/_layout_top.php';
                     <?php foreach ($pendingOwners as $o): ?>
                         <tr>
                             <td><b><?= e($o['full_name']) ?></b><small><?= e($o['email']) ?> · joined <?= e(date('j M Y', strtotime($o['created_at']))) ?></small></td>
-                            <td><?= $o['id_document'] ? '<span class="owner-listing-status owner-listing-approved">ID uploaded</span>' : '<span class="owner-listing-status owner-listing-pending">No ID yet</span>' ?></td>
+                            <td><?= $o['id_document'] && $o['selfie_document'] ? '<span class="owner-listing-status owner-listing-approved">KYC submitted</span>' : '<span class="owner-listing-status owner-listing-pending">KYC incomplete</span>' ?></td>
                             <td><div class="owner-request-actions">
-                                <?= admin_button('owner_approve', (int) $o['id'], $here, 'Approve', 'btn-accent') ?>
-                                <a class="owner-view-link" href="<?= e(url('admin/owners.php?status=pending')) ?>">Review</a>
+                                <a class="btn btn-accent btn-sm" href="<?= e(url('admin/owner.php?id=' . (int) $o['id'])) ?>">Review KYC</a>
                             </div></td>
                         </tr>
                     <?php endforeach; ?>

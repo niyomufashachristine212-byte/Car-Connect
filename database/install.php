@@ -18,7 +18,7 @@ $demoPassword = 'Password@123';
 
 if (in_array('--reset', $argv, true)) {
     mysqli_query($conn, 'SET FOREIGN_KEY_CHECKS = 0');
-    foreach (['contact_messages', 'reviews', 'payments', 'bookings', 'car_images', 'cars', 'categories', 'owner_profiles', 'users'] as $t) {
+    foreach (['notifications', 'contact_messages', 'reviews', 'payments', 'bookings', 'car_images', 'cars', 'categories', 'owner_profiles', 'users'] as $t) {
         mysqli_query($conn, "DROP TABLE IF EXISTS $t");
     }
     mysqli_query($conn, 'SET FOREIGN_KEY_CHECKS = 1');
@@ -45,6 +45,20 @@ foreach ([
     ['bookings', 'cancelled_by', "ENUM('renter','owner','admin') NULL AFTER owner_return_note"],
     ['bookings', 'cancel_reason', "VARCHAR(255) NOT NULL DEFAULT '' AFTER cancelled_by"],
     ['bookings', 'refund_amount', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER cancel_reason"],
+    ['cars', 'exterior_color', "VARCHAR(30) NOT NULL DEFAULT '' AFTER color"],
+    ['cars', 'mileage_km', "INT UNSIGNED NULL AFTER exterior_color"],
+    ['cars', 'doors', "TINYINT UNSIGNED NULL AFTER mileage_km"],
+    ['cars', 'engine', "VARCHAR(30) NOT NULL DEFAULT '' AFTER doors"],
+    ['cars', 'features', "VARCHAR(500) NOT NULL DEFAULT '' AFTER engine"],
+    ['cars', 'insurance', "ENUM('comprehensive','third_party') NULL AFTER features"],
+    ['cars', 'pickup_address', "VARCHAR(190) NOT NULL DEFAULT '' AFTER insurance"],
+    ['cars', 'min_days', "TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER pickup_address"],
+    ['owner_profiles', 'id_document_back', "VARCHAR(255) NULL AFTER id_document"],
+    ['owner_profiles', 'selfie_document', "VARCHAR(255) NULL AFTER id_document_back"],
+    ['owner_profiles', 'date_of_birth', "DATE NULL AFTER selfie_document"],
+    ['owner_profiles', 'district', "VARCHAR(40) NOT NULL DEFAULT '' AFTER date_of_birth"],
+    ['owner_profiles', 'kyc_submitted_at', "DATETIME NULL AFTER address"],
+    ['owner_profiles', 'review_note', "VARCHAR(255) NOT NULL DEFAULT '' AFTER kyc_submitted_at"],
 ] as [$table, $column, $definition]) {
     $result = mysqli_query($conn, "SHOW COLUMNS FROM `$table` LIKE '$column'");
     if (mysqli_num_rows($result) === 0) {
@@ -82,7 +96,8 @@ $renter2 = add_user($conn, 'Grace Mukamana',        'grace@carconnect.rw', '+250
 
 foreach ([$owner1, $owner2, $owner3] as $oid) {
     $status = $oid === $owner3 ? 'pending' : 'approved';
-    mysqli_query($conn, "INSERT INTO owner_profiles (user_id, approval_status) VALUES ($oid, '$status')");
+    mysqli_query($conn, "INSERT INTO owner_profiles (user_id, approval_status, id_type, national_id, date_of_birth, district, address, kyc_submitted_at)
+        VALUES ($oid, '$status', 'national_id', '11990800" . str_pad((string) $oid, 8, '0', STR_PAD_LEFT) . "', '1990-05-14', 'Gasabo', 'KG 11 Ave, Kimihurura', NOW())");
 }
 
 $categories = [
@@ -148,6 +163,23 @@ foreach ($cars as [$brand, $model, $year, $cat, $trans, $fuel, $seats, $price, $
     mysqli_stmt_execute($stmt);
 }
 
+// realistic details for the demo fleet
+$demoFeatures = ['air_conditioning,bluetooth,usb_charging,reverse_camera', 'air_conditioning,bluetooth,gps,cruise_control,keyless_entry',
+                 'air_conditioning,usb_charging,parking_sensors', 'air_conditioning,bluetooth,gps,reverse_camera,leather_seats,sunroof,cruise_control'];
+$demoColours = ['White', 'Silver', 'Black', 'Grey', 'Blue', 'Red'];
+foreach ($carIds as $idx => $cid) {
+    $features = $demoFeatures[$idx % 4] . ((string) $cars[$idx][3] === '4x4' ? ',four_wheel_drive' : '');
+    $colour = $demoColours[$idx % 6];
+    $mileage = 18000 + $idx * 7350;
+    $doors = (int) $cars[$idx][6] <= 4 ? 2 : 4;
+    $engine = ['1.5L', '2.0L', '2.5L', '3.0L'][$idx % 4];
+    $insurance = $idx % 3 === 0 ? 'third_party' : 'comprehensive';
+    $pickup = (string) $cars[$idx][8] . ' city centre (exact spot shared after payment)';
+    $stmt = mysqli_prepare($conn, 'UPDATE cars SET features = ?, exterior_color = ?, mileage_km = ?, doors = ?, engine = ?, insurance = ?, pickup_address = ? WHERE id = ?');
+    mysqli_stmt_bind_param($stmt, 'ssiisssi', $features, $colour, $mileage, $doors, $engine, $insurance, $pickup, $cid);
+    mysqli_stmt_execute($stmt);
+}
+
 // one pending car from the pending owner (should stay hidden from the public site)
 $stmt = mysqli_prepare($conn,
     "INSERT INTO cars (owner_id,category_id,brand,model,year,plate_no,price_per_day,location,color,status)
@@ -190,6 +222,25 @@ foreach ($carIds as $idx => $cid) {
         mysqli_stmt_execute($stmt);
         $n++;
     }
+}
+
+// A few demo notifications so the bell has something to show after a fresh install.
+$adminId = (int) mysqli_fetch_row(mysqli_query($conn, "SELECT id FROM users WHERE role = 'admin' LIMIT 1"))[0];
+$demoNotifications = [
+    [$renter1, 'account', 'Welcome to Car Connect', 'Find a car, send a request and pay once the owner approves.', 'pages/cars.php', 3000, 1],
+    [$renter1, 'review', 'Thanks for your review', 'Your rating helps other renters choose the right car.', 'renter/bookings.php', 900, 1],
+    [$renter1, 'booking', 'New cars near you', 'Several SUVs were added in Kigali this week.', 'pages/cars.php?category=suv', 40, 0],
+    [$owner1, 'account', 'Your owner account is verified', 'Your identity check passed. Your cars can now be published and you can accept bookings.', 'owner/dashboard.php', 4000, 1],
+    [$owner1, 'review', 'New 5-star review', 'A renter rated your Volkswagen Tiguan Allspace 5 stars.', 'owner/vehicles.php', 120, 0],
+    [$owner1, 'payment', 'Payout summary ready', 'Your earnings for last month are available.', 'owner/earnings.php', 30, 0],
+    [$owner3, 'account', 'Identity check submitted', 'We are reviewing your ID, usually within one business day.', 'owner/profile.php', 200, 0],
+    [$adminId, 'account', 'New owner awaiting KYC review', 'Aline Uwase (aline@carconnect.rw) submitted identity details.', 'admin/owner.php?id=' . $owner3, 200, 0],
+];
+foreach ($demoNotifications as [$uid, $type, $title, $body, $link, $minutesAgo, $read]) {
+    $stmt = mysqli_prepare($conn,
+        'INSERT INTO notifications (user_id, type, title, body, link, is_read, created_at) VALUES (?,?,?,?,?,?, NOW() - INTERVAL ? MINUTE)');
+    mysqli_stmt_bind_param($stmt, 'issssii', $uid, $type, $title, $body, $link, $read, $minutesAgo);
+    mysqli_stmt_execute($stmt);
 }
 
 echo "Demo data loaded: 6 users, " . count($categories) . " categories, " . count($cars) . " cars, $n reviews.\n";

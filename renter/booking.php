@@ -6,7 +6,7 @@ require_once __DIR__ . '/../include/functions.php';
 $user = require_login();
 $bookingId = (int) ($_GET['id'] ?? 0);
 $b = db_one(
-    "SELECT b.*, c.brand, c.model, c.location, c.plate_no, u.full_name AS owner_name, u.phone AS owner_phone,
+    "SELECT b.*, c.brand, c.model, c.location, c.plate_no, c.pickup_address, u.full_name AS owner_name, u.phone AS owner_phone,
             (SELECT file_path FROM car_images i WHERE i.car_id = c.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS image,
             (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.booking_id = b.id AND p.status IN ('paid','refunded')) AS paid_amount,
             r.rating AS review_rating, r.comment AS review_comment
@@ -55,6 +55,9 @@ require __DIR__ . '/../include/header.php';
                     <div><span>Return</span><strong><?= e(date('j M Y', strtotime($b['end_date']))) ?></strong></div>
                     <div><span>Rental period</span><strong><?= (int) $b['days'] ?> <?= (int) $b['days'] === 1 ? 'day' : 'days' ?></strong></div>
                     <div><span>Owner</span><strong><?= e($b['owner_name']) ?></strong></div>
+                    <?php if ($showContact && $b['pickup_address'] !== ''): ?>
+                        <div><span>Pick-up address</span><strong><?= e($b['pickup_address']) ?></strong></div>
+                    <?php endif; ?>
                     <?php if ($showContact): ?>
                         <div><span>Owner phone</span><strong><a href="tel:<?= e(str_replace(' ', '', $b['owner_phone'])) ?>"><?= e($b['owner_phone']) ?></a></strong></div>
                     <?php endif; ?>

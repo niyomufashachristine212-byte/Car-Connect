@@ -116,9 +116,11 @@ require __DIR__ . '/_layout_top.php';
                     <?= icon('shield-check') ?>
                     <div>
                         <b><?= $profileStatus === 'rejected' ? 'Owner verification needs attention' : 'Owner verification is pending' ?></b>
+                        <?php $kycNote = (string) (db_one('SELECT review_note FROM owner_profiles WHERE user_id = ?', 'i', [(int) $user['id']])['review_note'] ?? ''); ?>
                         <p><?= $profileStatus === 'rejected'
-                            ? 'Contact Car Connect support to resolve your owner profile before managing booking requests.'
-                            : 'Your account and owner profile must be approved before you can publish cars or respond to booking requests.' ?></p>
+                            ? 'Our team could not verify your identity' . ($kycNote !== '' ? ': ' . e($kycNote) : '.') . ' Update your KYC details to submit again.'
+                            : 'Our team is reviewing your identity documents. You can add cars now; they go live and you can accept bookings once you are approved.' ?></p>
+                        <a class="owner-view-link" href="<?= e(url('owner/profile.php')) ?>"><?= $profileStatus === 'rejected' ? 'Fix my KYC details' : 'View my KYC details' ?></a>
                     </div>
                 </div>
             <?php endif; ?>

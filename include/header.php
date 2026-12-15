@@ -76,6 +76,7 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
 
             <div class="top-actions">
                 <?php if ($__user): ?>
+                    <?php if (!str_contains($body_class, 'owner-dashboard')) { $__notifUser = $__user; require __DIR__ . '/notification_bell.php'; } ?>
                     <div class="user-menu">
                         <button type="button" class="btn btn-dark" id="userToggle" aria-expanded="false">
                             <?php if (!empty($__user['profile_photo'])): ?>
@@ -97,6 +98,7 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                             <?php else: ?>
                                 <a href="<?= e(url('renter/bookings.php')) ?>">My bookings</a>
                             <?php endif; ?>
+                            <a href="<?= e(url(notifications_page_url($__user))) ?>">Notifications</a>
                             <a href="<?= e(url('pages/contact.php')) ?>">Help &amp; support</a>
                             <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                         </div>

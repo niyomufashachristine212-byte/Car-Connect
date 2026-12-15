@@ -46,6 +46,13 @@ try {
             $message = $refund > 0
                 ? 'Booking cancelled. A refund of ' . money($refund) . ' has been issued (demo).'
                 : 'Booking cancelled.';
+            $p = booking_parties($bookingId);
+            notify((int) $p['owner_id'], 'cancel', 'Booking cancelled by renter',
+                $p['renter_name'] . ' cancelled ' . $p['car'] . ' for ' . date('j M', strtotime($p['start_date'])) . ($reason !== '' ? ': "' . $reason . '"' : '.'),
+                'owner/booking.php?id=' . $bookingId);
+            if ($refund > 0) {
+                notify((int) $user['id'], 'refund', 'Refund issued', money($refund) . ' for ' . $p['car'] . ' is on its way back to you (demo).', 'renter/booking.php?id=' . $bookingId);
+            }
             break;
 
         case 'received':
@@ -57,6 +64,10 @@ try {
             }
             db_exec("UPDATE bookings SET status = 'active', picked_up_at = NOW() WHERE id = ? AND status = 'paid'", 'i', [$bookingId]);
             $message = 'Pick-up confirmed. Enjoy your trip! Use "Return car" when you hand the car back.';
+            $p = booking_parties($bookingId);
+            notify((int) $p['owner_id'], 'pickup', 'Car received by renter',
+                $p['renter_name'] . ' confirmed receiving your ' . $p['car'] . '. Return due ' . date('j M Y', strtotime($p['end_date'])) . '.',
+                'owner/booking.php?id=' . $bookingId);
             break;
 
         case 'return':
@@ -75,6 +86,13 @@ try {
                 [$note, $issue, $bookingId]
             );
             $message = 'Return submitted. The owner will check the car and close the rental.';
+            $p = booking_parties($bookingId);
+            notify((int) $p['owner_id'], 'return', 'Car returned – please confirm',
+                $p['renter_name'] . ' returned your ' . $p['car'] . '. Check it and confirm the return.' . ($issue ? ' A problem was reported.' : ''),
+                'owner/booking.php?id=' . $bookingId);
+            if ($issue === 1) {
+                notify_admins('issue', 'Problem reported on return', '#' . $bookingId . ' ' . $p['car'] . ': ' . $note, 'admin/booking.php?id=' . $bookingId);
+            }
             break;
 
         case 'review':
@@ -91,6 +109,10 @@ try {
             }
             db_exec('INSERT INTO reviews (booking_id, rating, comment) VALUES (?, ?, ?)', 'iis', [$bookingId, $rating, $comment]);
             $message = 'Thank you for your review!';
+            $p = booking_parties($bookingId);
+            notify((int) $p['owner_id'], 'review', 'New ' . $rating . '-star review',
+                $p['renter_name'] . ' reviewed your ' . $p['car'] . ($comment !== '' ? ': "' . $comment . '"' : '.'),
+                'owner/booking.php?id=' . $bookingId);
             break;
     }
     mysqli_commit($conn);

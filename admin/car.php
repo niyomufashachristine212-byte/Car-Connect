@@ -38,11 +38,20 @@ require __DIR__ . '/_layout_top.php';
     <div class="owner-request-actions">
         <span class="owner-listing-status owner-listing-<?= e($car['status']) ?>"><?= e($car['status']) ?></span>
         <?php if ($car['status'] !== 'approved'): ?><?= admin_button('car_approve', $carId, $here, 'Approve', 'btn-accent') ?><?php endif; ?>
-        <?php if ($car['status'] === 'pending'): ?><?= admin_button('car_reject', $carId, $here, 'Reject') ?><?php endif; ?>
-        <?php if ($car['status'] === 'approved'): ?><?= admin_button('car_hide', $carId, $here, 'Hide', 'btn-ghost', 'Hide this listing from renters?') ?><?php endif; ?>
+
         <?php if ($car['status'] === 'approved'): ?><a class="owner-view-link" href="<?= e(url('pages/car_details.php?id=' . $carId)) ?>">Public page</a><?php endif; ?>
     </div>
 </div>
+
+<?php if (in_array($car['status'], ['pending', 'approved'], true)): ?>
+    <form class="owner-panel admin-inline-form admin-reason-form" method="post" action="<?= e(url('admin/action.php')) ?>">
+        <?= admin_action_fields($car['status'] === 'pending' ? 'car_reject' : 'car_hide', $carId, $here) ?>
+        <label><?= $car['status'] === 'pending' ? 'Reject with reason' : 'Hide with reason' ?>
+            <input type="text" name="note" maxlength="200" placeholder="Shown to the owner, e.g. photos are blurry">
+        </label>
+        <button class="btn btn-ghost btn-sm" type="submit"><?= $car['status'] === 'pending' ? 'Reject listing' : 'Hide listing' ?></button>
+    </form>
+<?php endif; ?>
 
 <?php if (($car['owner_status'] ?? '') !== 'approved'): ?>
     <div class="owner-verification"><?= icon('shield-check') ?><div><b>The owner is not approved yet</b><p>Approve the owner on the <a href="<?= e(url('admin/owners.php')) ?>">owner approvals</a> page before publishing this car.</p></div></div>
@@ -71,6 +80,16 @@ require __DIR__ . '/_layout_top.php';
         <div><small>Owner</small><b><?= e($car['owner_name']) ?></b></div>
         <div><small>Owner contact</small><b><?= e($car['owner_email']) ?> · <?= e($car['owner_phone']) ?></b></div>
         <div><small>Available to book</small><b><?= (int) $car['is_available'] === 1 ? 'Yes' : 'No (owner choice)' ?></b></div>
+        <div><small>Colour / engine / doors</small><b><?= e(($car['exterior_color'] ?: '—') . ' · ' . ($car['engine'] ?: '—') . ' · ' . ($car['doors'] ?? '—') . ' doors') ?></b></div>
+        <div><small>Mileage</small><b><?= $car['mileage_km'] !== null ? e(number_format((int) $car['mileage_km'])) . ' km' : '—' ?></b></div>
+        <div><small>Insurance</small><b><?= e(insurance_label($car['insurance'])) ?></b></div>
+        <div><small>Minimum rental</small><b><?= (int) $car['min_days'] ?> day(s)</b></div>
+        <div><small>Pick-up address</small><b><?= e($car['pickup_address'] ?: 'Not set') ?></b></div>
+    </div>
+    <div class="owner-detail-description"><h3>Features</h3>
+        <?php if ($featureLabels = car_feature_labels((string) $car['features'])): ?>
+            <ul class="feature-list"><?php foreach ($featureLabels as $label): ?><li><?= icon('check-circle') ?> <?= e($label) ?></li><?php endforeach; ?></ul>
+        <?php else: ?><p>None listed.</p><?php endif; ?>
     </div>
     <div class="owner-detail-description">
         <h3>Description</h3>

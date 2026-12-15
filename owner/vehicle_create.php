@@ -42,22 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $carId = db_exec(
                 "INSERT INTO cars
                     (owner_id, category_id, brand, model, year, plate_no, transmission, fuel, seats,
-                     price_per_day, location, description, status, is_featured)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0)",
-                'iississsiiss',
+                     price_per_day, location, description, exterior_color, mileage_km, doors, engine, features,
+                     insurance, pickup_address, min_days, status, is_featured)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0)",
+                'iississsiisssiissssi',
                 [
-                    $ownerContext['owner_id'],
-                    $clean['category_id'],
-                    $clean['brand'],
-                    $clean['model'],
-                    $clean['year'],
-                    $clean['plate_no'],
-                    $clean['transmission'],
-                    $clean['fuel'],
-                    $clean['seats'],
-                    $clean['price_per_day'],
-                    $clean['location'],
-                    $clean['description'],
+                    $ownerContext['owner_id'], $clean['category_id'], $clean['brand'], $clean['model'], $clean['year'],
+                    $clean['plate_no'], $clean['transmission'], $clean['fuel'], $clean['seats'], $clean['price_per_day'],
+                    $clean['location'], $clean['description'], $clean['exterior_color'], $clean['mileage_km'], $clean['doors'],
+                    $clean['engine'], $clean['features'], $clean['insurance'], $clean['pickup_address'], $clean['min_days'],
                 ]
             );
             if ($carId < 1) {
@@ -71,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     [$carId, $imagePath, $index === 0 ? 1 : 0]
                 );
             }
+            notify_admins('car', 'New vehicle to review', $clean['brand'] . ' ' . $clean['model'] . ' (' . $clean['plate_no'] . ') from ' . $ownerContext['user']['full_name'] . '.', 'admin/car.php?id=' . $carId);
             mysqli_commit($conn);
         } catch (Throwable $ex) {
             mysqli_rollback($conn);
