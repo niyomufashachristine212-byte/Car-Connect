@@ -38,6 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($pass !== $pass2) {
         $errors[] = 'Passwords do not match.';
     }
+    if (($_POST['agree'] ?? '') !== '1') {
+        $errors[] = 'Please accept the terms and conditions and the privacy policy.';
+    }
     if (!$errors && db_one('SELECT id FROM users WHERE email = ?', 's', [$old['email']])) {
         $errors[] = 'An account with this e-mail already exists.';
     }
@@ -98,6 +101,10 @@ require __DIR__ . '/../include/header.php';
                     <input type="password" name="password2" minlength="8" required autocomplete="new-password">
                 </label>
             </div>
+            <label class="check">
+                <input type="checkbox" name="agree" value="1" required>
+                <span>I am 18 or older and I agree to the <a href="<?= e(url('pages/terms.php')) ?>" target="_blank">terms and conditions</a> and the <a href="<?= e(url('pages/privacy.php')) ?>" target="_blank">privacy policy</a>.</span>
+            </label>
             <button class="btn btn-dark btn-lg btn-block" type="submit">Create account</button>
         </form>
         <p class="auth-foot">Already registered? <a href="<?= e(url('pages/login.php' . ($next !== '' ? '?next=' . urlencode($next) : '')) ) ?>">Log in</a></p>

@@ -38,7 +38,6 @@ $related = db_all(
 
 $page_title = $car['brand'] . ' ' . $car['model'] . ' for rent in ' . $car['location'];
 $isOwnCar   = $user && (int) $user['id'] === (int) $car['owner_id'];
-$canBook    = $user && $user['role'] !== 'admin' && !$isOwnCar;
 
 require __DIR__ . '/../include/header.php';
 ?>
@@ -130,8 +129,12 @@ require __DIR__ . '/../include/header.php';
                         <div class="grand"><span>Total</span><span id="tTotal"></span></div>
                         <div style="display:none"><span id="tSub"></span></div>
                     </div>
+                    <label class="check">
+                        <input type="checkbox" name="agree" value="1" required>
+                        <span>I agree to the <a href="<?= e(url('pages/terms.php')) ?>" target="_blank">rental terms</a> and the <a href="<?= e(url('pages/returns.php')) ?>" target="_blank">cancellation &amp; return policy</a>.</span>
+                    </label>
                     <button type="submit" class="btn btn-accent btn-lg btn-block">
-                        <?= $canBook ? 'Request to book' : 'Log in to book' ?>
+                        <?= $user ? 'Request to book' : 'Log in to book' ?>
                     </button>
                     <p class="fine">You won't be charged yet. The owner reviews every request.</p>
                 </form>

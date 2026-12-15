@@ -59,21 +59,21 @@ $navigation = [
                     <div class="owner-popover owner-notifications" id="ownerNotifications" hidden>
                         <div class="owner-popover-heading">
                             <b>Booking notifications</b>
-                            <a href="<?= e(url('owner/bookings.php?status=pending')) ?>">View all</a>
+                            <a href="<?= e(url('owner/bookings.php')) ?>">View all</a>
                         </div>
                         <?php if ($ownerContext['notifications']): ?>
                             <?php foreach ($ownerContext['notifications'] as $notification): ?>
-                                <a class="owner-notification-item" href="<?= e(url('owner/bookings.php?status=pending')) ?>">
+                                <a class="owner-notification-item" href="<?= e(url('owner/booking.php?id=' . (int) $notification['id'])) ?>">
                                     <span class="owner-notification-icon"><?= icon('calendar-days') ?></span>
                                     <span>
-                                        <b>New booking request</b>
+                                        <b><?= $notification['status'] === 'return_requested' ? 'Car returned – confirm return' : 'New booking request' ?></b>
                                         <small><?= e($notification['brand'] . ' ' . $notification['model']) ?> · <?= e(explode(' ', $notification['renter_name'])[0]) ?></small>
                                         <small><?= e(date('j M Y', strtotime($notification['start_date']))) ?></small>
                                     </span>
                                 </a>
                             <?php endforeach; ?>
                         <?php else: ?>
-                            <p class="owner-notifications-empty">No pending booking requests.</p>
+                            <p class="owner-notifications-empty">Nothing needs your attention.</p>
                         <?php endif; ?>
                     </div>
                 </div>

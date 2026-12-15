@@ -13,9 +13,10 @@ $vehicles = db_all(
             (SELECT COUNT(*) FROM bookings b WHERE b.car_id = c.id) AS booking_count,
             EXISTS(
                 SELECT 1 FROM bookings b
-                 WHERE b.car_id = c.id AND b.status IN ('paid','active')
-                   AND b.start_date <= CURDATE()
-                   AND (b.end_date > CURDATE() OR (b.start_date = b.end_date AND b.end_date = CURDATE()))
+                 WHERE b.car_id = c.id
+                   AND (b.status IN ('active','return_requested')
+                     OR (b.status = 'paid' AND b.start_date <= CURDATE()
+                         AND (b.end_date > CURDATE() OR (b.start_date = b.end_date AND b.end_date = CURDATE()))))
             ) AS is_currently_rented
        FROM cars c
        JOIN categories cat ON cat.id = c.category_id

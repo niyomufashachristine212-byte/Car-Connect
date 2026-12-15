@@ -18,7 +18,7 @@ $demoPassword = 'Password@123';
 
 if (in_array('--reset', $argv, true)) {
     mysqli_query($conn, 'SET FOREIGN_KEY_CHECKS = 0');
-    foreach (['reviews', 'payments', 'bookings', 'car_images', 'cars', 'categories', 'owner_profiles', 'users'] as $t) {
+    foreach (['contact_messages', 'reviews', 'payments', 'bookings', 'car_images', 'cars', 'categories', 'owner_profiles', 'users'] as $t) {
         mysqli_query($conn, "DROP TABLE IF EXISTS $t");
     }
     mysqli_query($conn, 'SET FOREIGN_KEY_CHECKS = 1');
@@ -36,6 +36,15 @@ foreach ([
     ['users', 'profile_photo', "VARCHAR(255) NULL AFTER phone"],
     ['owner_profiles', 'id_type', "ENUM('national_id','passport') NULL DEFAULT NULL AFTER user_id"],
     ['cars', 'is_available', "TINYINT(1) NOT NULL DEFAULT 1 AFTER status"],
+    ['bookings', 'picked_up_at', "DATETIME NULL AFTER status"],
+    ['bookings', 'return_requested_at', "DATETIME NULL AFTER picked_up_at"],
+    ['bookings', 'returned_at', "DATETIME NULL AFTER return_requested_at"],
+    ['bookings', 'return_note', "VARCHAR(500) NOT NULL DEFAULT '' AFTER returned_at"],
+    ['bookings', 'return_issue', "TINYINT(1) NOT NULL DEFAULT 0 AFTER return_note"],
+    ['bookings', 'owner_return_note', "VARCHAR(500) NOT NULL DEFAULT '' AFTER return_issue"],
+    ['bookings', 'cancelled_by', "ENUM('renter','owner','admin') NULL AFTER owner_return_note"],
+    ['bookings', 'cancel_reason', "VARCHAR(255) NOT NULL DEFAULT '' AFTER cancelled_by"],
+    ['bookings', 'refund_amount', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER cancel_reason"],
 ] as [$table, $column, $definition]) {
     $result = mysqli_query($conn, "SHOW COLUMNS FROM `$table` LIKE '$column'");
     if (mysqli_num_rows($result) === 0) {
@@ -43,6 +52,8 @@ foreach ([
     }
     mysqli_free_result($result);
 }
+// Older databases: allow the 'return_requested' booking status.
+mysqli_query($conn, "ALTER TABLE bookings MODIFY status ENUM('pending','accepted','rejected','paid','active','return_requested','completed','cancelled') NOT NULL DEFAULT 'pending'");
 echo "Schema ready.\n";
 
 // ---- 2. demo data (only on an empty database) -----------------------------
@@ -161,11 +172,17 @@ foreach ($carIds as $idx => $cid) {
         $start = date('Y-m-d', strtotime('-' . (30 + $n * 5) . ' days'));
         $end = date('Y-m-d', strtotime($start . " +$days days"));
         $stmt = mysqli_prepare($conn,
-            "INSERT INTO bookings (car_id,renter_id,start_date,end_date,days,total_price,commission,status)
-             VALUES (?,?,?,?,?,?,?,'completed')");
-        mysqli_stmt_bind_param($stmt, 'iissiii', $cid, $rid, $start, $end, $days, $total, $commission);
+            "INSERT INTO bookings (car_id,renter_id,start_date,end_date,days,total_price,commission,status,picked_up_at,return_requested_at,returned_at)
+             VALUES (?,?,?,?,?,?,?,'completed',CONCAT(?, ' 10:00:00'),CONCAT(?, ' 17:00:00'),CONCAT(?, ' 18:00:00'))");
+        mysqli_stmt_bind_param($stmt, 'iissiiisss', $cid, $rid, $start, $end, $days, $total, $commission, $start, $end, $end);
         mysqli_stmt_execute($stmt);
         $bid = (int) mysqli_insert_id($conn);
+        $reference = 'DEMO-SEED-' . $bid;
+        $paidAt = $start . ' 09:00:00';
+        $stmt = mysqli_prepare($conn,
+            "INSERT INTO payments (booking_id, amount, method, reference, status, created_at) VALUES (?, ?, 'demo', ?, 'paid', ?)");
+        mysqli_stmt_bind_param($stmt, 'iiss', $bid, $total, $reference, $paidAt);
+        mysqli_stmt_execute($stmt);
         $rating = (($idx + $k) % 4 === 0) ? 4 : 5;
         $comment = $comments[$rating][$n % 2];
         $stmt = mysqli_prepare($conn, 'INSERT INTO reviews (booking_id, rating, comment) VALUES (?,?,?)');

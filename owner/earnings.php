@@ -7,9 +7,9 @@ $ownerContext = owner_context();
 $ownerId = $ownerContext['owner_id'];
 $totals = db_one(
     "SELECT COUNT(DISTINCT b.id) AS paid_rentals,
-            COALESCE(SUM(p.amount), 0) AS gross,
+            COALESCE(SUM(p.amount - b.refund_amount), 0) AS gross,
             COALESCE(SUM(b.commission), 0) AS fees,
-            COALESCE(SUM(p.amount - b.commission), 0) AS net
+            COALESCE(SUM(p.amount - b.refund_amount - b.commission), 0) AS net
        FROM payments p
        JOIN bookings b ON b.id = p.booking_id
        JOIN cars c ON c.id = b.car_id
@@ -19,7 +19,7 @@ $totals = db_one(
 ) ?? ['paid_rentals' => 0, 'gross' => 0, 'fees' => 0, 'net' => 0];
 $payments = db_all(
     "SELECT p.id, p.amount, p.method, p.reference, p.created_at,
-            b.commission, b.start_date, b.end_date,
+            b.commission, b.refund_amount, b.start_date, b.end_date,
             c.id AS car_id, c.brand, c.model, u.full_name AS renter_name
        FROM payments p
        JOIN bookings b ON b.id = p.booking_id
@@ -65,8 +65,8 @@ require __DIR__ . '/_layout_top.php';
                         <td><?= e($payment['renter_name']) ?></td>
                         <td><?= e(date('j M Y', strtotime($payment['created_at']))) ?></td>
                         <td><?= e($payment['method'] ?: 'Not specified') ?></td>
-                        <td><?= e(money($payment['amount'])) ?></td>
-                        <td><b><?= e(money((int) $payment['amount'] - (int) $payment['commission'])) ?></b></td>
+                        <td><?= e(money((int) $payment['amount'] - (int) $payment['refund_amount'])) ?><?php if ((int) $payment['refund_amount'] > 0): ?><small>after <?= e(money($payment['refund_amount'])) ?> refund</small><?php endif; ?></td>
+                        <td><b><?= e(money((int) $payment['amount'] - (int) $payment['refund_amount'] - (int) $payment['commission'])) ?></b></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

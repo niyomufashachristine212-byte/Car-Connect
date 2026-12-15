@@ -50,10 +50,24 @@ require __DIR__ . '/_layout_top.php';
 <?php else: ?>
     <div class="owner-detail-actions">
         <a class="owner-view-link" href="<?= e(url('owner/vehicles.php')) ?>">&larr; My vehicles</a>
-        <span class="owner-listing-status owner-listing-<?= e($vehicle['status']) ?>"><?= e($vehicle['status']) ?></span>
+        <div class="owner-request-actions">
+            <span class="owner-listing-status owner-listing-<?= e($vehicle['status']) ?>"><?= e($vehicle['status']) ?></span>
+            <span class="owner-listing-status owner-availability-<?= (int) $vehicle['is_available'] === 1 ? 'available' : 'unavailable' ?>"><?= (int) $vehicle['is_available'] === 1 ? 'Available' : 'Unavailable' ?></span>
+            <a class="owner-view-link" href="<?= e(url('owner/vehicle_edit.php?id=' . $vehicleId)) ?>">Edit</a>
+        </div>
     </div>
 
-    <?php if ($vehicle['status'] !== 'approved'): ?>
+    <?php if ($vehicle['status'] === 'rejected'): ?>
+        <div class="owner-verification">
+            <?= icon('shield-check') ?>
+            <div><b>This listing was not approved</b><p>Edit the details or photos and save to send it for review again.</p></div>
+        </div>
+    <?php elseif ($vehicle['status'] === 'hidden'): ?>
+        <div class="owner-verification">
+            <?= icon('shield-check') ?>
+            <div><b>This listing was hidden by an administrator</b><p>Contact support to find out why and how to restore it.</p></div>
+        </div>
+    <?php elseif ($vehicle['status'] !== 'approved'): ?>
         <div class="owner-verification">
             <?= icon('shield-check') ?>
             <div><b>This listing is not public yet</b><p>Renters can book this vehicle after the listing has been approved.</p></div>
@@ -109,7 +123,7 @@ require __DIR__ . '/_layout_top.php';
                             <td><?= e($booking['renter_name']) ?></td>
                             <td><?= e(date('j M Y', strtotime($booking['start_date']))) ?> to <?= e(date('j M Y', strtotime($booking['end_date']))) ?></td>
                             <td><b><?= e(money($booking['total_price'])) ?></b></td>
-                            <td><span class="status status-<?= e($booking['status']) ?>"><?= e($booking['status']) ?></span></td>
+                            <td><a href="<?= e(url('owner/booking.php?id=' . (int) $booking['id'])) ?>"><?= booking_status_badge($booking['status']) ?></a></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

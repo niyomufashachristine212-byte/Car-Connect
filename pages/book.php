@@ -17,6 +17,11 @@ if ($user === null) {
     redirect('pages/login.php?next=' . urlencode($back));
 }
 if ($user['role'] === 'admin') {
+    flash_set('info', 'Admin accounts cannot book cars.');
+    redirect($back);
+}
+if (($_POST['agree'] ?? '') !== '1') {
+    flash_set('error', 'Please accept the rental terms and the cancellation & return policy.');
     redirect($back);
 }
 if (!csrf_check()) {
@@ -46,7 +51,7 @@ try {
         throw new RuntimeException('You cannot book your own car.');
     }
     $clash = db_one(
-        "SELECT id FROM bookings WHERE car_id = ? AND status IN ('accepted','paid','active')
+        "SELECT id FROM bookings WHERE car_id = ? AND status IN (" . BOOKING_BLOCKING_STATUSES . ")
             AND ((start_date < ? AND end_date > ?)
               OR (start_date = end_date AND start_date >= ? AND start_date < ?)) LIMIT 1",
         'issss',
@@ -57,7 +62,7 @@ try {
     }
 
     // Price is always computed on the server.
-    $days  = max(1, (int) ((strtotime($end) - strtotime($start)) / 86400));
+    $days  = booking_days($start, $end);
     $total = $days * (int) $car['price_per_day'];
     $fee   = (int) round($total * COMMISSION_RATE);
 

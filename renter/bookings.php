@@ -6,8 +6,9 @@ require_once __DIR__ . '/../include/functions.php';
 $user = require_login();
 
 $bookings = db_all(
-    "SELECT b.*, c.brand, c.model, c.location, c.id AS car_id
+    "SELECT b.*, c.brand, c.model, c.location, c.id AS car_id, r.id AS reviewed
        FROM bookings b JOIN cars c ON c.id = b.car_id
+       LEFT JOIN reviews r ON r.booking_id = b.id
       WHERE b.renter_id = ? ORDER BY b.id DESC",
     'i',
     [(int) $user['id']]
@@ -33,23 +34,27 @@ require __DIR__ . '/../include/header.php';
         <?php else: ?>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Car</th><th>Location</th><th>Dates</th><th>Days</th><th>Total</th><th>Status</th><th>Payment</th></tr></thead>
+                    <thead><tr><th>Car</th><th>Location</th><th>Dates</th><th>Days</th><th>Total</th><th>Status</th><th>Next step</th></tr></thead>
                     <tbody>
                     <?php foreach ($bookings as $b): ?>
                         <tr>
-                            <td><a href="<?= e(url('pages/car_details.php?id=' . (int) $b['car_id'])) ?>"><b><?= e($b['brand'] . ' ' . $b['model']) ?></b></a></td>
+                            <td><a href="<?= e(url('renter/booking.php?id=' . (int) $b['id'])) ?>"><b><?= e($b['brand'] . ' ' . $b['model']) ?></b></a></td>
                             <td><?= e($b['location']) ?></td>
                             <td><?= e(date('j M Y', strtotime($b['start_date']))) ?> → <?= e(date('j M Y', strtotime($b['end_date']))) ?></td>
                             <td><?= (int) $b['days'] ?></td>
                             <td><b><?= e(money($b['total_price'])) ?></b></td>
-                            <td><span class="status status-<?= e($b['status']) ?>"><?= e($b['status']) ?></span></td>
+                            <td><?= booking_status_badge($b['status']) ?></td>
                             <td>
                                 <?php if ($b['status'] === 'accepted'): ?>
                                     <a class="btn btn-accent btn-sm" href="<?= e(url('pages/pay.php?booking=' . (int) $b['id'])) ?>">Pay now (demo)</a>
-                                <?php elseif (in_array($b['status'], ['paid', 'active', 'completed'], true)): ?>
-                                    <span class="status status-paid">Paid</span>
+                                <?php elseif ($b['status'] === 'paid' && $b['start_date'] <= date('Y-m-d')): ?>
+                                    <a class="btn btn-accent btn-sm" href="<?= e(url('renter/booking.php?id=' . (int) $b['id'])) ?>">Confirm pick-up</a>
+                                <?php elseif ($b['status'] === 'active'): ?>
+                                    <a class="btn btn-dark btn-sm" href="<?= e(url('renter/booking.php?id=' . (int) $b['id'])) ?>">Return car</a>
+                                <?php elseif ($b['status'] === 'completed' && $b['reviewed'] === null): ?>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e(url('renter/booking.php?id=' . (int) $b['id'])) ?>">Leave a review</a>
                                 <?php else: ?>
-                                    <span class="fine">Not available</span>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e(url('renter/booking.php?id=' . (int) $b['id'])) ?>">View</a>
                                 <?php endif; ?>
                             </td>
                         </tr>

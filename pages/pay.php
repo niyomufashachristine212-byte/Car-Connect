@@ -4,9 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../include/functions.php';
 
 $user = require_login();
-if ($user['role'] !== 'renter') {
+if ($user['role'] === 'admin') {
     http_response_code(403);
-    exit('Only renters can pay for bookings.');
+    exit('Admin accounts cannot pay for bookings.');
 }
 
 $bookingId = (int) ($_GET['booking'] ?? $_POST['booking_id'] ?? 0);
@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     flash_set('success', 'Demo payment completed. No real money was charged.');
-    redirect('renter/bookings.php');
+    redirect('renter/booking.php?id=' . $bookingId);
 }
 
 $page_title = 'Demo payment';
@@ -103,6 +103,7 @@ require __DIR__ . '/../include/header.php';
         </div>
 
         <p class="payment-demo-note">Demo checkout only. No real payment will be charged.</p>
+        <p class="fine" style="margin-bottom:14px">Free cancellation up to <?= FREE_CANCEL_HOURS ?> hours before pick-up. See the <a href="<?= e(url('pages/returns.php')) ?>">cancellation, refund &amp; return policy</a>.</p>
 
         <?php if ($booking['status'] === 'accepted'): ?>
             <form method="post" action="<?= e(url('pages/pay.php')) ?>">
@@ -116,7 +117,7 @@ require __DIR__ . '/../include/header.php';
             <p class="payment-state">Payment is available after the owner approves this booking.</p>
         <?php endif; ?>
 
-        <a class="payment-back" href="<?= e(url('renter/bookings.php')) ?>">Back to my bookings</a>
+        <a class="payment-back" href="<?= e(url('renter/booking.php?id=' . (int) $booking['id'])) ?>">Back to booking</a>
     </div>
 </div>
 <?php require __DIR__ . '/../include/footer.php'; ?>

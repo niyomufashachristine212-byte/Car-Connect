@@ -11,9 +11,9 @@ $canManageBookings = $ownerContext['can_manage_bookings'];
 
 $stats = db_one(
     "SELECT COUNT(DISTINCT c.id) AS vehicle_count,
-            COUNT(DISTINCT CASE WHEN b.status = 'pending' THEN b.id END) AS pending_count,
-            COUNT(DISTINCT CASE WHEN b.status IN ('accepted','paid','active') THEN b.id END) AS confirmed_count,
-    COALESCE((SELECT SUM(p.amount - paid_booking.commission)
+            COUNT(DISTINCT CASE WHEN b.status IN ('pending','return_requested') THEN b.id END) AS pending_count,
+            COUNT(DISTINCT CASE WHEN b.status IN ('accepted','paid','active','return_requested') THEN b.id END) AS confirmed_count,
+    COALESCE((SELECT SUM(p.amount - paid_booking.refund_amount - paid_booking.commission)
                 FROM payments p
                 JOIN bookings paid_booking ON paid_booking.id = p.booking_id
                 JOIN cars paid_car ON paid_car.id = paid_booking.car_id
@@ -46,11 +46,11 @@ $requests = db_all(
 );
 
 $pendingPreview = db_all(
-    "SELECT b.id, b.start_date, c.brand, c.model, u.full_name AS renter_name
+    "SELECT b.id, b.start_date, b.status, c.brand, c.model, u.full_name AS renter_name
        FROM bookings b
        JOIN cars c ON c.id = b.car_id
        JOIN users u ON u.id = b.renter_id
-      WHERE c.owner_id = ? AND b.status = 'pending'
+      WHERE c.owner_id = ? AND b.status IN ('pending','return_requested')
       ORDER BY b.created_at DESC LIMIT 3",
     'i',
     [$ownerId]
@@ -67,7 +67,7 @@ for ($offset = 0; $offset < 6; $offset++) {
 }
 $earningRows = db_all(
     "SELECT DATE_FORMAT(p.created_at, '%Y-%m') AS month_key,
-            SUM(p.amount - b.commission) AS earnings
+            SUM(p.amount - b.refund_amount - b.commission) AS earnings
        FROM payments p
        JOIN bookings b ON b.id = p.booking_id
        JOIN cars c ON c.id = b.car_id
@@ -130,7 +130,7 @@ require __DIR__ . '/_layout_top.php';
                 </article>
                 <article class="owner-stat-card">
                     <span class="owner-stat-icon"><?= icon('calendar-days') ?></span>
-                    <div><b><?= (int) $stats['pending_count'] ?></b><span>Requests to review</span></div>
+                    <div><b><?= (int) $stats['pending_count'] ?></b><span>Requests &amp; returns to review</span></div>
                 </article>
                 <article class="owner-stat-card">
                     <span class="owner-stat-icon"><?= icon('check-circle') ?></span>
@@ -168,8 +168,8 @@ require __DIR__ . '/_layout_top.php';
 
                 <section class="owner-panel owner-pending-panel">
                     <div class="owner-panel-heading">
-                        <div><h2>Pending requests</h2><p>Bookings waiting for your response</p></div>
-                        <a class="owner-view-link" href="<?= e(url('owner/bookings.php?status=pending')) ?>">Review</a>
+                        <div><h2>Needs your attention</h2><p>New requests and returned cars</p></div>
+                        <a class="owner-view-link" href="<?= e(url('owner/bookings.php')) ?>">Review</a>
                     </div>
                     <?php if ($pendingPreview): ?>
                         <div class="owner-pending-list">
@@ -177,8 +177,8 @@ require __DIR__ . '/_layout_top.php';
                                 <div class="owner-pending-item">
                                     <span class="owner-pending-icon"><?= icon('calendar-days') ?></span>
                                     <div>
-                                        <b><?= e($request['brand'] . ' ' . $request['model']) ?></b>
-                                        <small><?= e(explode(' ', $request['renter_name'])[0]) ?> · <?= e(date('j M', strtotime($request['start_date']))) ?></small>
+                                        <a class="owner-table-link" href="<?= e(url('owner/booking.php?id=' . (int) $request['id'])) ?>"><b><?= e($request['brand'] . ' ' . $request['model']) ?></b></a>
+                                        <small><?= $request['status'] === 'return_requested' ? 'Returned – confirm' : 'New request' ?> · <?= e(explode(' ', $request['renter_name'])[0]) ?> · <?= e(date('j M', strtotime($request['start_date']))) ?></small>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -209,29 +209,8 @@ require __DIR__ . '/_layout_top.php';
                                     <td><?= e($request['renter_name']) ?></td>
                                     <td><?= e(date('j M', strtotime($request['start_date']))) ?> – <?= e(date('j M Y', strtotime($request['end_date']))) ?></td>
                                     <td><b><?= e(money($request['total_price'])) ?></b></td>
-                                    <td><span class="status status-<?= e($request['status']) ?>"><?= e($request['status']) ?></span></td>
-                                    <td>
-                                        <?php if ($request['status'] === 'pending' && $canManageBookings): ?>
-                                            <div class="owner-request-actions">
-                                                <form method="post" action="<?= e(url('owner/booking_action.php')) ?>">
-                                                    <?= csrf_field() ?>
-                                                    <input type="hidden" name="booking_id" value="<?= (int) $request['id'] ?>">
-                                                    <input type="hidden" name="decision" value="accept">
-                                                    <button class="btn btn-accent btn-sm" type="submit">Approve</button>
-                                                </form>
-                                                <form method="post" action="<?= e(url('owner/booking_action.php')) ?>">
-                                                    <?= csrf_field() ?>
-                                                    <input type="hidden" name="booking_id" value="<?= (int) $request['id'] ?>">
-                                                    <input type="hidden" name="decision" value="reject">
-                                                    <button class="btn btn-ghost btn-sm" type="submit">Decline</button>
-                                                </form>
-                                            </div>
-                                        <?php elseif ($request['status'] === 'accepted'): ?>
-                                            <span class="owner-table-note">Awaiting payment</span>
-                                        <?php else: ?>
-                                            <span class="owner-table-note">No action</span>
-                                        <?php endif; ?>
-                                    </td>
+                                    <td><?= booking_status_badge($request['status']) ?></td>
+                                    <td><?= owner_booking_actions($request, $canManageBookings, 'owner/dashboard.php') ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             </tbody>

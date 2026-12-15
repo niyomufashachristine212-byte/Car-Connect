@@ -37,8 +37,8 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
 <div class="utility-bar">
     <div class="container utility-row">
         <div class="utility-left">
-            <a href="tel:+250782797000"><?= icon('phone') ?> +250 782 797 796</a>
-            <a href="mailto:hello@carconnect.rw"><?= icon('envelope') ?> hello@carconnect.rw</a>
+            <a href="tel:<?= e(str_replace(' ', '', SUPPORT_PHONE)) ?>"><?= icon('phone') ?> <?= e(SUPPORT_PHONE) ?></a>
+            <a href="mailto:<?= e(SUPPORT_EMAIL) ?>"><?= icon('envelope') ?> <?= e(SUPPORT_EMAIL) ?></a>
             <span><?= icon('map-pin') ?> Kigali, Rwanda</span>
         </div>
         <div class="utility-right">
@@ -61,6 +61,7 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                 <a href="<?= e(url('pages/cars.php')) ?>" class="<?= $__page === 'cars.php' ? 'active' : '' ?>">Cars</a>
                 <a href="<?= e(url('index.php#how')) ?>">How it works</a>
                 <a href="<?= e(url('pages/register.php?role=owner')) ?>">List your car</a>
+                <a href="<?= e(url('pages/faq.php')) ?>" class="<?= $__page === 'faq.php' ? 'active' : '' ?>">Help</a>
             </nav>
 
             <div class="search-pill">
@@ -86,8 +87,17 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                             <?= icon('chevron-down', 'icon-xs') ?>
                         </button>
                         <div class="user-dropdown" id="userDropdown">
-                            <a href="<?= e(url(dashboard_url($__user))) ?>"><?= $__user['role'] === 'owner' ? 'Owner dashboard' : 'My bookings' ?></a>
-                            <?php if ($__user['role'] === 'owner'): ?><a href="<?= e(url('owner/profile.php')) ?>">My profile</a><?php endif; ?>
+                            <?php if ($__user['role'] === 'admin'): ?>
+                                <a href="<?= e(url('admin/dashboard.php')) ?>">Admin dashboard</a>
+                            <?php elseif ($__user['role'] === 'owner'): ?>
+                                <a href="<?= e(url('owner/dashboard.php')) ?>">Owner dashboard</a>
+                                <a href="<?= e(url('owner/bookings.php')) ?>">Booking requests</a>
+                                <a href="<?= e(url('renter/bookings.php')) ?>">My trips</a>
+                                <a href="<?= e(url('owner/profile.php')) ?>">My profile</a>
+                            <?php else: ?>
+                                <a href="<?= e(url('renter/bookings.php')) ?>">My bookings</a>
+                            <?php endif; ?>
+                            <a href="<?= e(url('pages/contact.php')) ?>">Help &amp; support</a>
                             <a href="<?= e(url('pages/logout.php')) ?>">Log out</a>
                         </div>
                     </div>
@@ -105,6 +115,8 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                 <a href="<?= e(url('pages/cars.php')) ?>">Cars</a>
                 <a href="<?= e(url('index.php#how')) ?>">How it works</a>
                 <a href="<?= e(url('pages/register.php?role=owner')) ?>">List your car</a>
+                <a href="<?= e(url('pages/faq.php')) ?>">Help</a>
+                <a href="<?= e(url('pages/contact.php')) ?>">Contact</a>
             </div>
         </div>
 
@@ -112,9 +124,9 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
         <div class="cat-bar">
             <div class="container cat-row" id="catRow">
                 <a class="cat-chip <?= ($__onCarsPage && $__filters['category'] === '') ? 'active' : '' ?>" href="<?= e(url('pages/cars.php')) ?>">All cars</a>
-                <?php foreach ($__categories as $cat): ?>
-                    <a class="cat-chip <?= $__filters['category'] === $cat['slug'] ? 'active' : '' ?>"
-                       href="<?= e(url('pages/cars.php?category=' . urlencode($cat['slug']))) ?>"><?= e($cat['name']) ?></a>
+                <?php foreach ($__categories as $__cat): ?>
+                    <a class="cat-chip <?= $__filters['category'] === $__cat['slug'] ? 'active' : '' ?>"
+                       href="<?= e(url('pages/cars.php?category=' . urlencode($__cat['slug']))) ?>"><?= e($__cat['name']) ?></a>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -129,48 +141,48 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
                     <label>Category
                         <select name="category">
                             <option value="">Any</option>
-                            <?php foreach ($__categories as $cat): ?>
-                                <option value="<?= e($cat['slug']) ?>" <?= $__filters['category'] === $cat['slug'] ? 'selected' : '' ?>><?= e($cat['name']) ?></option>
+                            <?php foreach ($__categories as $__cat): ?>
+                                <option value="<?= e($__cat['slug']) ?>" <?= $__filters['category'] === $__cat['slug'] ? 'selected' : '' ?>><?= e($__cat['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
                     <label>Brand
                         <select name="brand">
                             <option value="">Any</option>
-                            <?php foreach ($__brands as $b): ?>
-                                <option <?= $__filters['brand'] === $b ? 'selected' : '' ?>><?= e($b) ?></option>
+                            <?php foreach ($__brands as $__b): ?>
+                                <option <?= $__filters['brand'] === $__b ? 'selected' : '' ?>><?= e($__b) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
                     <label>Location
                         <select name="location">
                             <option value="">Anywhere</option>
-                            <?php foreach ($__locations as $l): ?>
-                                <option <?= $__filters['location'] === $l ? 'selected' : '' ?>><?= e($l) ?></option>
+                            <?php foreach ($__locations as $__l): ?>
+                                <option <?= $__filters['location'] === $__l ? 'selected' : '' ?>><?= e($__l) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
                     <label>Transmission
                         <select name="transmission">
                             <option value="">Any</option>
-                            <?php foreach (['Automatic', 'Manual'] as $t): ?>
-                                <option <?= $__filters['transmission'] === $t ? 'selected' : '' ?>><?= $t ?></option>
+                            <?php foreach (['Automatic', 'Manual'] as $__t): ?>
+                                <option <?= $__filters['transmission'] === $__t ? 'selected' : '' ?>><?= $__t ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
                     <label>Fuel type
                         <select name="fuel">
                             <option value="">Any</option>
-                            <?php foreach (['Petrol', 'Diesel', 'Hybrid', 'Electric'] as $t): ?>
-                                <option <?= $__filters['fuel'] === $t ? 'selected' : '' ?>><?= $t ?></option>
+                            <?php foreach (['Petrol', 'Diesel', 'Hybrid', 'Electric'] as $__t): ?>
+                                <option <?= $__filters['fuel'] === $__t ? 'selected' : '' ?>><?= $__t ?></option>
                             <?php endforeach; ?>
                         </select>
                     </label>
                     <label>Seats (min)
                         <select name="seats">
                             <option value="0">Any</option>
-                            <?php foreach ([2, 4, 5, 7, 12] as $s): ?>
-                                <option value="<?= $s ?>" <?= $__filters['seats'] === $s ? 'selected' : '' ?>><?= $s ?>+ seats</option>
+                            <?php foreach ([2, 4, 5, 7, 12] as $__s): ?>
+                                <option value="<?= $__s ?>" <?= $__filters['seats'] === $__s ? 'selected' : '' ?>><?= $__s ?>+ seats</option>
                             <?php endforeach; ?>
                         </select>
                     </label>
@@ -207,9 +219,9 @@ $__registerUrl = 'pages/register.php' . ($__returnTo !== '' ? '?next=' . urlenco
 
 <?php $__flash = flash_get(); if ($__flash): ?>
     <div class="container flash-wrap" aria-live="polite">
-        <?php foreach ($__flash as $f): ?>
-            <div class="flash flash-<?= e($f['type']) ?>">
-                <span><?= e($f['message']) ?></span>
+        <?php foreach ($__flash as $__f): ?>
+            <div class="flash flash-<?= e($__f['type']) ?>">
+                <span><?= e($__f['message']) ?></span>
                 <button class="flash-close" type="button" aria-label="Close notification"><?= icon('x-mark', 'icon-xs') ?></button>
             </div>
         <?php endforeach; ?>

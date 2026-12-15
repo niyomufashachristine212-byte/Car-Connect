@@ -76,7 +76,16 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_price INT UNSIGNED NOT NULL,                -- RWF
   commission  INT UNSIGNED NOT NULL DEFAULT 0,      -- RWF kept by the platform
   note        VARCHAR(255) NOT NULL DEFAULT '',
-  status      ENUM('pending','accepted','rejected','paid','active','completed','cancelled') NOT NULL DEFAULT 'pending',
+  status      ENUM('pending','accepted','rejected','paid','active','return_requested','completed','cancelled') NOT NULL DEFAULT 'pending',
+  picked_up_at        DATETIME NULL,                -- renter confirmed the car was received / owner handed it over
+  return_requested_at DATETIME NULL,                -- renter reported the car as returned
+  returned_at         DATETIME NULL,                -- owner confirmed the car is back
+  return_note         VARCHAR(500) NOT NULL DEFAULT '',
+  return_issue        TINYINT(1) NOT NULL DEFAULT 0, -- renter reported a problem with the car
+  owner_return_note   VARCHAR(500) NOT NULL DEFAULT '',
+  cancelled_by        ENUM('renter','owner','admin') NULL,
+  cancel_reason       VARCHAR(255) NOT NULL DEFAULT '',
+  refund_amount       INT UNSIGNED NOT NULL DEFAULT 0, -- RWF returned to the renter
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_bookings_car_dates (car_id, start_date, end_date),
   FOREIGN KEY (car_id)    REFERENCES cars(id)  ON DELETE CASCADE,
@@ -101,4 +110,16 @@ CREATE TABLE IF NOT EXISTS reviews (
   comment    VARCHAR(500) NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT UNSIGNED NULL,
+  name       VARCHAR(120) NOT NULL,
+  email      VARCHAR(190) NOT NULL,
+  subject    VARCHAR(150) NOT NULL,
+  message    TEXT NOT NULL,
+  is_read    TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

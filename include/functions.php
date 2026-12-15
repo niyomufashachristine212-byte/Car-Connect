@@ -145,13 +145,17 @@ function require_role(string ...$roles): array
 
 function dashboard_url(array $user): string
 {
-    return ($user['role'] ?? '') === 'owner' ? 'owner/dashboard.php' : 'renter/bookings.php';
+    return match ($user['role'] ?? '') {
+        'owner' => 'owner/dashboard.php',
+        'admin' => 'admin/dashboard.php',
+        default => 'renter/bookings.php',
+    };
 }
 
 function post_auth_url(array $user, string $next = ''): string
 {
     $nextPath = parse_url($next, PHP_URL_PATH);
-    if (($user['role'] ?? '') === 'owner'
+    if (in_array($user['role'] ?? '', ['owner', 'admin'], true)
         && ($next === '' || $nextPath === '' || $nextPath === 'index.php')) {
         return dashboard_url($user);
     }
@@ -172,6 +176,86 @@ function booking_end_exclusive(string $start, string $end): string
     return $start === $end
         ? date('Y-m-d', strtotime($end . ' +1 day'))
         : $end;
+}
+
+/* -------------------------------------------------------- bookings */
+
+/** Statuses that block the car for other renters on the booked dates. */
+const BOOKING_BLOCKING_STATUSES = "'accepted','paid','active','return_requested'";
+
+/** Number of rental days (a same-day rental counts as one day). */
+function booking_days(string $start, string $end): int
+{
+    $days = (int) (new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days;
+    return max(1, $days);
+}
+
+function booking_status_label(string $status): string
+{
+    return match ($status) {
+        'pending' => 'Awaiting owner',
+        'accepted' => 'Approved – pay now',
+        'rejected' => 'Declined',
+        'paid' => 'Paid – ready for pick-up',
+        'active' => 'Car received',
+        'return_requested' => 'Return pending check',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        default => ucfirst($status),
+    };
+}
+
+function booking_status_badge(string $status): string
+{
+    return '<span class="status status-label status-' . e($status) . '">' . e(booking_status_label($status)) . '</span>';
+}
+
+/** Amount the renter paid for a booking (0 when not paid). */
+function booking_paid_amount(int $bookingId): int
+{
+    $row = db_one("SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE booking_id = ? AND status = 'paid'", 'i', [$bookingId]);
+    return (int) ($row['paid'] ?? 0);
+}
+
+/**
+ * Refund owed when the renter cancels (see pages/returns.php):
+ * unpaid bookings cost nothing; paid bookings are refunded in full up to
+ * FREE_CANCEL_HOURS before the pick-up date, otherwise LATE_CANCEL_REFUND of the amount.
+ */
+function renter_cancel_refund(array $booking, int $paid): int
+{
+    if ($paid <= 0) {
+        return 0;
+    }
+    $hoursLeft = (strtotime($booking['start_date'] . ' 00:00:00') - time()) / 3600;
+    return $hoursLeft >= FREE_CANCEL_HOURS ? $paid : (int) round($paid * LATE_CANCEL_REFUND);
+}
+
+/**
+ * Cancel a booking inside the caller's transaction (the booking row must be locked FOR UPDATE).
+ * Records the refund, marks a fully refunded payment as refunded and re-calculates
+ * the platform commission on the amount that is kept.
+ */
+function booking_cancel(array $booking, string $by, string $reason, int $refund): void
+{
+    $bookingId = (int) $booking['id'];
+    $paid = booking_paid_amount($bookingId);
+    $refund = max(0, min($refund, $paid));
+    $kept = $paid - $refund;
+    $commission = (int) round($kept * COMMISSION_RATE);
+
+    $updated = db_exec(
+        "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancel_reason = ?, refund_amount = ?, commission = ?
+          WHERE id = ? AND status = ?",
+        'ssiiis',
+        [$by, mb_substr($reason, 0, 255), $refund, $commission, $bookingId, $booking['status']]
+    );
+    if ($updated !== 1) {
+        throw new RuntimeException('The booking status changed. Please refresh and try again.');
+    }
+    if ($paid > 0 && $refund >= $paid) {
+        db_exec("UPDATE payments SET status = 'refunded' WHERE booking_id = ? AND status = 'paid'", 'i', [$bookingId]);
+    }
 }
 
 function get_categories(): array
@@ -269,7 +353,7 @@ function cars_search(array $f, int $limit = 0): array
         // hide cars with an accepted/paid/active booking that overlaps the requested dates
         $returnExclusive = booking_end_exclusive($f['pickup'], $f['return']);
         $where[] = "NOT EXISTS (SELECT 1 FROM bookings b WHERE b.car_id = c.id
-                     AND b.status IN ('accepted','paid','active')
+                     AND b.status IN (" . BOOKING_BLOCKING_STATUSES . ")
                      AND ((b.start_date < ? AND b.end_date > ?)
                        OR (b.start_date = b.end_date AND b.start_date >= ? AND b.start_date < ?)))";
         $types .= 'ssss';
@@ -372,4 +456,37 @@ function car_card(array $c): string
     </article>
     <?php
     return (string) ob_get_clean();
+}
+
+/* ------------------------------------------------- booking timeline */
+
+/** Visual progress of a booking through request, payment, pick-up and return. */
+function booking_timeline(array $b): string
+{
+    $order = ['pending', 'accepted', 'paid', 'active', 'return_requested', 'completed'];
+    $steps = [
+        'pending' => ['Requested', $b['created_at'] ?? null],
+        'accepted' => ['Approved by owner', null],
+        'paid' => ['Paid', null],
+        'active' => ['Car received', $b['picked_up_at'] ?? null],
+        'return_requested' => ['Car returned', $b['return_requested_at'] ?? null],
+        'completed' => ['Return confirmed', $b['returned_at'] ?? null],
+    ];
+    $reached = array_search($b['status'], $order, true);
+    $html = '<ol class="timeline">';
+    foreach ($steps as $key => [$label, $at]) {
+        $index = array_search($key, $order, true);
+        $state = $reached !== false && $index <= $reached ? 'done' : 'todo';
+        if ($reached !== false && $index === $reached && $b['status'] !== 'completed') {
+            $state = 'current';
+        }
+        $html .= '<li class="tl-' . $state . '"><b>' . e($label) . '</b>'
+            . ($at ? '<small>' . e(date('j M Y, H:i', strtotime((string) $at))) . '</small>' : '') . '</li>';
+    }
+    if (in_array($b['status'], ['rejected', 'cancelled'], true)) {
+        $who = $b['status'] === 'rejected' ? 'owner' : (string) ($b['cancelled_by'] ?? '');
+        $html .= '<li class="tl-stop"><b>' . e(booking_status_label($b['status'])) . ($who !== '' ? ' by ' . e($who) : '') . '</b>'
+            . (!empty($b['cancel_reason']) ? '<small>' . e($b['cancel_reason']) . '</small>' : '') . '</li>';
+    }
+    return $html . '</ol>';
 }

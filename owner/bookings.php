@@ -5,7 +5,7 @@ require_once __DIR__ . '/_helpers.php';
 
 $ownerContext = owner_context();
 $ownerId = $ownerContext['owner_id'];
-$allowedStatuses = ['pending', 'accepted', 'paid', 'active', 'completed', 'rejected', 'cancelled'];
+$allowedStatuses = ['pending', 'accepted', 'paid', 'active', 'return_requested', 'completed', 'rejected', 'cancelled'];
 $statusFilter = isset($_GET['status']) && is_string($_GET['status']) && in_array($_GET['status'], $allowedStatuses, true)
     ? $_GET['status']
     : '';
@@ -57,14 +57,14 @@ require __DIR__ . '/_layout_top.php';
 
 <section class="owner-panel owner-table-panel">
     <div class="owner-panel-heading owner-booking-heading">
-        <div><h2><?= $statusFilter === '' ? 'All bookings' : e(ucfirst($statusFilter) . ' bookings') ?></h2><p><?= count($bookings) ?> result<?= count($bookings) === 1 ? '' : 's' ?></p></div>
+        <div><h2><?= $statusFilter === '' ? 'All bookings' : e(booking_status_label($statusFilter)) ?></h2><p><?= count($bookings) ?> result<?= count($bookings) === 1 ? '' : 's' ?></p></div>
         <form class="owner-filter-form" method="get">
             <?php if ($carId > 0): ?><input type="hidden" name="car_id" value="<?= $carId ?>"><?php endif; ?>
             <label class="sr-only" for="bookingStatus">Filter by booking status</label>
             <select id="bookingStatus" name="status" onchange="this.form.submit()">
                 <option value="">All statuses</option>
                 <?php foreach ($allowedStatuses as $status): ?>
-                    <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e(ucfirst($status)) ?></option>
+                    <option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e(booking_status_label($status)) ?></option>
                 <?php endforeach; ?>
             </select>
         </form>
@@ -86,29 +86,8 @@ require __DIR__ . '/_layout_top.php';
                         <td><?= e(date('j M Y', strtotime($booking['start_date']))) ?> to <?= e(date('j M Y', strtotime($booking['end_date']))) ?></td>
                         <td><?= (int) $booking['days'] ?></td>
                         <td><b><?= e(money($booking['total_price'])) ?></b></td>
-                        <td><span class="status status-<?= e($booking['status']) ?>"><?= e($booking['status']) ?></span></td>
-                        <td>
-                            <?php if ($booking['status'] === 'pending' && $ownerContext['can_manage_bookings']): ?>
-                                <div class="owner-request-actions">
-                                    <form method="post" action="<?= e(url('owner/booking_action.php')) ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="booking_id" value="<?= (int) $booking['id'] ?>">
-                                        <input type="hidden" name="decision" value="accept">
-                                        <button class="btn btn-accent btn-sm" type="submit">Approve</button>
-                                    </form>
-                                    <form method="post" action="<?= e(url('owner/booking_action.php')) ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="booking_id" value="<?= (int) $booking['id'] ?>">
-                                        <input type="hidden" name="decision" value="reject">
-                                        <button class="btn btn-ghost btn-sm" type="submit">Decline</button>
-                                    </form>
-                                </div>
-                            <?php elseif ($booking['status'] === 'accepted'): ?>
-                                <span class="owner-table-note">Awaiting renter payment</span>
-                            <?php else: ?>
-                                <span class="owner-table-note">No action needed</span>
-                            <?php endif; ?>
-                        </td>
+                        <td><?= booking_status_badge($booking['status']) ?></td>
+                        <td><?= owner_booking_actions($booking, $ownerContext['can_manage_bookings'], 'owner/bookings.php') ?></td>
                     </tr>
                     <?php if ($booking['note'] !== ''): ?>
                         <tr class="owner-booking-note"><td colspan="7"><b>Renter note:</b> <?= e($booking['note']) ?></td></tr>

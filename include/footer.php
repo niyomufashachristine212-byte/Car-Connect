@@ -12,8 +12,8 @@
         <div>
             <h4>Explore</h4>
             <a href="<?= e(url('pages/cars.php')) ?>">All cars</a>
-            <?php foreach (array_slice($__categories ?? [], 0, 5) as $cat): ?>
-                <a href="<?= e(url('pages/cars.php?category=' . urlencode($cat['slug']))) ?>"><?= e($cat['name']) ?></a>
+            <?php foreach (array_slice($__categories ?? [], 0, 5) as $__cat): ?>
+                <a href="<?= e(url('pages/cars.php?category=' . urlencode($__cat['slug']))) ?>"><?= e($__cat['name']) ?></a>
             <?php endforeach; ?>
         </div>
         <div>
@@ -23,12 +23,20 @@
             <a href="<?= e(url($__registerUrl)) ?>">Create account</a>
             <a href="<?= e(url($__loginUrl)) ?>">Login</a>
             <a href="<?= e(url('index.php#how')) ?>">How it works</a>
+            <a href="<?= e(url('pages/faq.php')) ?>">FAQ</a>
+        </div>
+        <div>
+            <h4>Legal</h4>
+            <a href="<?= e(url('pages/terms.php')) ?>">Terms &amp; conditions</a>
+            <a href="<?= e(url('pages/privacy.php')) ?>">Privacy policy</a>
+            <a href="<?= e(url('pages/returns.php')) ?>">Cancellation, refund &amp; return policy</a>
+            <a href="<?= e(url('pages/contact.php')) ?>">Contact us</a>
         </div>
         <div>
             <h4>Contact</h4>
             <p class="with-ico"><?= icon('map-pin') ?> KG 7 Ave, Kigali, Rwanda</p>
-            <a class="with-ico" href="mailto:hello@carconnect.rw"><?= icon('envelope') ?> hello@carconnect.rw</a>
-            <a class="with-ico" href="tel:+250782797000"><?= icon('phone') ?> +250 782 797 796</a>
+            <a class="with-ico" href="mailto:<?= e(SUPPORT_EMAIL) ?>"><?= icon('envelope') ?> <?= e(SUPPORT_EMAIL) ?></a>
+            <a class="with-ico" href="tel:<?= e(str_replace(' ', '', SUPPORT_PHONE)) ?>"><?= icon('phone') ?> <?= e(SUPPORT_PHONE) ?></a>
         </div>
     </div>
     <div class="container footer-bottom">

@@ -4,6 +4,10 @@ declare(strict_types=1);
 define('APP_NAME', 'Car Connect');
 define('APP_CURRENCY', 'RWF');
 define('COMMISSION_RATE', 0.10); // share of each booking kept by the platform
+define('FREE_CANCEL_HOURS', 48);   // paid bookings cancelled at least this long before pick-up are refunded in full
+define('LATE_CANCEL_REFUND', 0.5); // share refunded for later cancellations (before the car is received)
+define('SUPPORT_EMAIL', 'hello@carconnect.rw');
+define('SUPPORT_PHONE', '+250 782 797 796');
 
 // Work out the URL prefix of the project folder (so it runs from / or from /car_connect).
 $__root = str_replace('\\', '/', (string) realpath(__DIR__ . '/..'));
