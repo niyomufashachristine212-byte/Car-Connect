@@ -4,20 +4,26 @@ Car-rental marketplace for Rwanda: **renters** book cars, **owners** list them, 
 
 ## Setup
 
-1. Copy `include/db_config.example.php` to `include/db_config.php` and enter your MySQL credentials (the file is git-ignored; use a dedicated DB user, not `root`).
-2. Create the database (`CREATE DATABASE car_connect CHARACTER SET utf8mb4;`).
-3. Create tables and load demo data:
+You need PHP 8.1+ (with the `mysqli`, `fileinfo` and `mbstring` extensions) and MySQL or MariaDB running (XAMPP, Laragon or a standalone install).
+
+1. Clone the repository and run the setup script from the project folder (on Windows you can also double-click `setup.bat`):
 
    ```powershell
-   php database/install.php
+   git clone https://github.com/niyomufashachristine212-byte/Car-Connect.git
+   cd Car-Connect
+   php database/setup.php
    ```
 
-   Use `php database/install.php --reset` to drop every table and reload the demo data (dev only).
+   It checks PHP, asks for your MySQL host, port, user and password, writes `include/db_config.php` (git-ignored, so every computer keeps its own), creates the `car_connect` database, creates or upgrades every table and loads the demo data into an empty database, and creates the upload folders. Non-interactive: `php database/setup.php --host=127.0.0.1 --user=root --pass=secret --db=car_connect`.
+
+   **Safe to run again** at any time, e.g. after `git pull`: it adds new tables and columns and keeps your data. Use `php database/setup.php --reset` (or `setup.bat --reset`) to wipe every table and reload the demo data (dev only). The lower-level `php database/install.php` still works on its own when `db_config.php` already exists.
+
+   The schema is in `database/schema.sql`; migrations and demo data are in `database/install.php`; sample KYC photos for the demo owners are in `database/seed/kyc/` and are copied into the private folder `../car_connect_private/owner_ids` (outside the website folder).
 
    Seed car photos live in `assets/images/cars/`; owner-uploaded JPG, PNG, and WebP photos (up to five, 5 MB each) are stored in `uploads/cars/` and registered in the `car_images` table. Owner submissions start as pending and stay hidden from renters until approved. The home-page hero uses transparent PNG cut-outs from `assets/images/hero/`: name a PNG after a car's photo in `assets/images/cars/` (e.g. `bmw-x5.png`), run `php database/install.php --reset`, and that car is featured in the hero (`cars.is_featured` / `cars.hero_image`).
 
    Demo accounts (admin / owner / renter) and their shared password are defined at the top of `database/install.php` — local development only.
-4. Run the site:
+2. Run the site:
 
    ```powershell
    php -S localhost:8000 -t .

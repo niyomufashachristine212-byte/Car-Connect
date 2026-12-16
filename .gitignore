@@ -1,2 +1,5 @@
 # Files uploaded by owners at runtime
 /uploads/
+
+# Each computer's own database settings (written by database/setup.php)
+/include/db_config.php

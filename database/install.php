@@ -94,10 +94,29 @@ $owner3 = add_user($conn, 'Aline Uwase',    'aline@carconnect.rw',  '+2507880000
 $renter1 = add_user($conn, 'Jean Claude Niyonzima', 'jean@carconnect.rw',  '+250788000005', $hash, 'renter', 'active');
 $renter2 = add_user($conn, 'Grace Mukamana',        'grace@carconnect.rw', '+250788000006', $hash, 'renter', 'active');
 
+// Demo KYC photos: sample cards from database/seed/kyc/ copied into the private document folder
+// (the same folder owner/_helpers.php uses: <parent of the project>/car_connect_private/owner_ids).
+$kycDirectory = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'car_connect_private' . DIRECTORY_SEPARATOR . 'owner_ids';
+if (!is_dir($kycDirectory) && !mkdir($kycDirectory, 0700, true) && !is_dir($kycDirectory)) {
+    echo "Warning: could not create $kycDirectory - demo owners will have no KYC photos.\n";
+}
+$seedKyc = static function (string $sample) use ($kycDirectory): ?string {
+    $source = __DIR__ . '/seed/kyc/' . $sample;
+    $name = bin2hex(random_bytes(16)) . '.jpg';
+    return is_file($source) && is_dir($kycDirectory) && copy($source, $kycDirectory . DIRECTORY_SEPARATOR . $name) ? $name : null;
+};
 foreach ([$owner1, $owner2, $owner3] as $oid) {
     $status = $oid === $owner3 ? 'pending' : 'approved';
-    mysqli_query($conn, "INSERT INTO owner_profiles (user_id, approval_status, id_type, national_id, date_of_birth, district, address, kyc_submitted_at)
-        VALUES ($oid, '$status', 'national_id', '11990800" . str_pad((string) $oid, 8, '0', STR_PAD_LEFT) . "', '1990-05-14', 'Gasabo', 'KG 11 Ave, Kimihurura', NOW())");
+    $nationalId = '11990800' . str_pad((string) $oid, 8, '0', STR_PAD_LEFT);
+    $front = $seedKyc('id-front.jpg');
+    $back = $seedKyc('id-back.jpg');
+    $selfie = $seedKyc('selfie.jpg');
+    $stmt = mysqli_prepare($conn,
+        "INSERT INTO owner_profiles (user_id, approval_status, id_type, national_id, id_document, id_document_back, selfie_document,
+                                     date_of_birth, district, address, kyc_submitted_at)
+         VALUES (?, ?, 'national_id', ?, ?, ?, ?, '1990-05-14', 'Gasabo', 'KG 11 Ave, Kimihurura', NOW())");
+    mysqli_stmt_bind_param($stmt, 'isssss', $oid, $status, $nationalId, $front, $back, $selfie);
+    mysqli_stmt_execute($stmt);
 }
 
 $categories = [
